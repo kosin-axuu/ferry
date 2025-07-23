@@ -40,10 +40,6 @@ public class LocalDownloadTask extends DownloadTask {
 
     private ExecutorService threadPool;
 
-    public enum Status {
-        PENDING, RUNNING, PAUSED, COMPLETED, CANCELLED, FAILED
-    }
-
     public LocalDownloadTask(String id, String originFilePath, String filename, int threadCount) {
         super(id, originFilePath, filename, threadCount > 0 ? threadCount : 4);
         this.localFile = getDownloadFile(this.filename);

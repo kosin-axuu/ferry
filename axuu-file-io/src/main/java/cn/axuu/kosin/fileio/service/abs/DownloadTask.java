@@ -9,6 +9,10 @@ import java.util.Date;
 
 public abstract class DownloadTask implements Runnable, Serializable {
 
+    protected enum Status {
+        PENDING, RUNNING, PAUSED, COMPLETED, CANCELLED, FAILED
+    }
+
     protected String id, originFilePath, filename;
     protected int threadCount;
 
@@ -45,6 +49,10 @@ public abstract class DownloadTask implements Runnable, Serializable {
      */
     public abstract void resume();
 
+    /**
+     * 取消下载
+     */
+    public abstract void cancel();
 
     public static class ProgressInfo {
         private String taskId;
