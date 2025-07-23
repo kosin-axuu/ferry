@@ -1,7 +1,7 @@
 package cn.axuu.kosin.dbsearch.interceptor;
 
 import cn.axuu.kosin.dbsearch.abs.FeatureSearchThreadLocal;
-import cn.axuu.kosin.dbsearch.annotation.RequireComplexQuery;
+import cn.axuu.kosin.dbsearch.annotation.RequireComplex;
 import cn.axuu.kosin.dbsearch.util.FieldUtil;
 import cn.hutool.core.util.ReflectUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -70,7 +70,7 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
         // 拦截的方法名称
         String methodName = StringUtils.substringAfterLast(id, ".");
         for (Method method : clazz.getMethods()) {
-            if (method.isAnnotationPresent(RequireComplexQuery.class) && StringUtils.equals(methodName, method.getName())) {
+            if (method.isAnnotationPresent(RequireComplex.class) && StringUtils.equals(methodName, method.getName())) {
                 String data = super.getData();
                 if (StringUtils.isNotBlank(data)) {
                     String sql = assembleStatement(boundSql.getSql(), data);

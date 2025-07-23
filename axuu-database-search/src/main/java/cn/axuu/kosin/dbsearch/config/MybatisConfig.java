@@ -2,11 +2,11 @@ package cn.axuu.kosin.dbsearch.config;
 
 import cn.axuu.kosin.dbsearch.interceptor.FeatureSearchMyBatisQueryInterceptor;
 import com.github.pagehelper.PageInterceptor;
+import jakarta.annotation.PostConstruct;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 
-import javax.annotation.PostConstruct;
 import java.util.List;
 
 /**
