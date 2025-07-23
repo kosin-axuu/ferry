@@ -5,7 +5,6 @@ import cn.axuu.kosin.dbsearch.annotation.RequireComplex;
 import cn.axuu.kosin.dbsearch.util.FieldUtil;
 import cn.hutool.core.util.ReflectUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.ibatis.cache.CacheKey;
 import org.apache.ibatis.executor.Executor;
@@ -221,8 +220,8 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
      */
     private void append(StringBuilder returnStr, String column, String operator, String inputValue1Str, List<String> inputValue1List, String inputValue2) {
         if (StringUtils.isNotBlank(column) && StringUtils.isNotBlank(operator)
-                && (StringUtils.isNotBlank(inputValue1Str) || CollectionUtils.isNotEmpty(inputValue1List))) {
-            if (CollectionUtils.isNotEmpty(inputValue1List)) {
+                && ((inputValue1Str != null && !inputValue1Str.isBlank()) || (inputValue1List != null && !inputValue1List.isEmpty()))) {
+            if (inputValue1List != null && !inputValue1List.isEmpty()) {
                 inputValue1Str = String.join("','", inputValue1List);
                 if (StringUtils.containsIgnoreCase(operator, "LIKE")) {
                     returnStr.append(" (");

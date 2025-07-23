@@ -4,8 +4,7 @@ package cn.axuu.kosin.dbsearch.filter;
 import cn.axuu.kosin.dbsearch.config.wrapper.CachedMultipartHttpServletRequest;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
-import org.apache.commons.fileupload.RequestContext;
-import org.apache.commons.fileupload.servlet.ServletFileUpload;
+import org.springframework.web.multipart.support.StandardServletMultipartResolver;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
 import java.io.IOException;
@@ -26,7 +25,7 @@ public class RequestCachingFilter implements Filter {
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain)
             throws IOException, ServletException {
         HttpServletRequest httpServletRequest = (HttpServletRequest) servletRequest;
-        if (ServletFileUpload.isMultipartContent((RequestContext) httpServletRequest)) {
+        if (new StandardServletMultipartResolver().isMultipart(httpServletRequest)) {
             CachedMultipartHttpServletRequest cachedRequest = new CachedMultipartHttpServletRequest(httpServletRequest);
             filterChain.doFilter(cachedRequest, servletResponse);
         } else {

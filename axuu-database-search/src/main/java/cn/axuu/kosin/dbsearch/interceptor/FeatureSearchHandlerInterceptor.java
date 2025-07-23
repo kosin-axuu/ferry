@@ -4,14 +4,13 @@ import cn.axuu.kosin.dbsearch.abs.FeatureSearchThreadLocal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.apache.commons.fileupload.RequestContext;
-import org.apache.commons.fileupload.servlet.ServletFileUpload;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.multipart.support.StandardServletMultipartResolver;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.util.ContentCachingRequestWrapper;
@@ -42,7 +41,7 @@ public class FeatureSearchHandlerInterceptor extends FeatureSearchThreadLocal im
      */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        if (HttpMethod.POST.matches(request.getMethod()) && !ServletFileUpload.isMultipartContent((RequestContext) request)) {
+        if (HttpMethod.POST.matches(request.getMethod()) && !new StandardServletMultipartResolver().isMultipart(request)) {
             ContentCachingRequestWrapper cachingRequest = new ContentCachingRequestWrapper(request);
             request = cachingRequest;
             String body = new String(cachingRequest.getContentAsByteArray(), cachingRequest.getCharacterEncoding());
