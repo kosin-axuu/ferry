@@ -1,7 +1,7 @@
-package cn.axuu.kosin.fileio.service;
+package cn.axuu.filesmith.service;
 
-import cn.axuu.kosin.fileio.factory.DownloadTaskFactory;
-import cn.axuu.kosin.fileio.service.abs.DownloadTask;
+import cn.axuu.filesmith.factory.DownloadTaskFactory;
+import cn.axuu.filesmith.service.abs.DownloadTask;
 import cn.hutool.core.io.FileUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

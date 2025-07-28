@@ -1,4 +1,4 @@
-package cn.axuu.kosin.fileio.service.abs;
+package cn.axuu.filesmith.service.abs;
 
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;

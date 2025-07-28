@@ -1,10 +1,10 @@
-package cn.axuu.kosin.fileio.config;
+package cn.axuu.filesmith.config;
 
-import cn.axuu.kosin.fileio.factory.LocalDownloadTaskFactory;
-import cn.axuu.kosin.fileio.factory.WebDownloadTaskFactory;
-import cn.axuu.kosin.fileio.service.DownloadManager;
-import cn.axuu.kosin.fileio.service.LocalDownloadTask;
-import cn.axuu.kosin.fileio.service.WebDownloadTask;
+import cn.axuu.filesmith.factory.LocalDownloadTaskFactory;
+import cn.axuu.filesmith.factory.WebDownloadTaskFactory;
+import cn.axuu.filesmith.service.DownloadManager;
+import cn.axuu.filesmith.service.LocalDownloadTask;
+import cn.axuu.filesmith.service.WebDownloadTask;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

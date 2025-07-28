@@ -1,4 +1,4 @@
-package cn.axuu.kosin.fileio.factory;
+package cn.axuu.filesmith.factory;
 
 public interface DownloadTaskFactory<T> {
 

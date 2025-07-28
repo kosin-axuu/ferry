@@ -5,11 +5,11 @@
 
     <packaging>pom</packaging>
 
-    <groupId>cn.axuu.kosin</groupId>
+    <groupId>cn.axuu</groupId>
     <artifactId>axuu-parent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>axuu</name>
-    <description>axuu 是一个小而全 Java 功能组件库，通过直接的 Controller 层，完成通用功能的开发，提高开发效率</description>
+    <description>艾克苏(axuu) 是一个小而全 Java 功能组件库，通过直接的 Controller 层，完成通用功能的开发，提高开发效率</description>
     <url>https://www.axuu.cn</url>
 
     <modules>

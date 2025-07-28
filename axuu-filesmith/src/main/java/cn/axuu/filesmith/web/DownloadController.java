@@ -1,8 +1,8 @@
-package cn.axuu.kosin.fileio.web;
+package cn.axuu.filesmith.web;
 
-import cn.axuu.kosin.fileio.service.DownloadManager;
-import cn.axuu.kosin.fileio.service.LocalDownloadTask;
-import cn.axuu.kosin.fileio.service.WebDownloadTask;
+import cn.axuu.filesmith.service.DownloadManager;
+import cn.axuu.filesmith.service.LocalDownloadTask;
+import cn.axuu.filesmith.service.WebDownloadTask;
 import jakarta.annotation.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;

@@ -1,6 +1,6 @@
-package cn.axuu.kosin.fileio.service;
+package cn.axuu.filesmith.service;
 
-import cn.axuu.kosin.fileio.service.abs.DownloadTask;
+import cn.axuu.filesmith.service.abs.DownloadTask;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

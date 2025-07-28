@@ -1,6 +1,6 @@
-package cn.axuu.kosin.fileio.factory;
+package cn.axuu.filesmith.factory;
 
-import cn.axuu.kosin.fileio.service.WebDownloadTask;
+import cn.axuu.filesmith.service.WebDownloadTask;
 
 public class WebDownloadTaskFactory implements DownloadTaskFactory<WebDownloadTask> {
 
