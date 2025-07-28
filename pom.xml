@@ -13,7 +13,7 @@
     <url>https://www.axuu.cn</url>
 
     <modules>
-        <module>axuu-file-io</module>
+        <module>axuu-filesmith</module>
         <module>axuu-database-search</module>
     </modules>
 

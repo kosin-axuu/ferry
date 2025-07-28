@@ -9,9 +9,9 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <artifactId>axuu-file-io</artifactId>
+    <artifactId>axuu-filesmith</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>axuu-file-io</name>
+    <name>axuu-filesmith</name>
     <packaging>jar</packaging>
     <description>文件下载、断点续传</description>
 
