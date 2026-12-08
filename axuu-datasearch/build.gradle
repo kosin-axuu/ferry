@@ -28,14 +28,27 @@ java {
 }
 
 dependencies {
-    implementation "org.springframework.boot:spring-boot-starter-web:3.2.5"
-    implementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.3"
-    implementation "com.github.pagehelper:pagehelper-spring-boot-starter:2.1.0"
-    implementation "cn.hutool:hutool-all:5.8.16"
-    implementation "org.apache.commons:commons-lang3:3.11"
-    implementation "commons-io:commons-io:2.11.0"
-    runtimeOnly "com.mysql:mysql-connector-j:8.2.0"
-    testImplementation "org.springframework.boot:spring-boot-starter-test:3.2.5"
+    // platform() 导入 Spring Boot 的 BOM：starter 家族一律不写版本，由 BOM 统一决定，
+    // 避免"web 是 3.2.5、test 是 4.0.x"这种自相矛盾的钉法。
+    implementation platform(libs.spring.boot.bom)
+    testImplementation platform(libs.spring.boot.bom)
+
+    implementation libs.spring.boot.starter.web
+    // 这两个不在 Boot BOM 里，版本仍由目录钉住
+    implementation libs.mybatis.spring.boot.starter
+    implementation libs.pagehelper.spring.boot.starter
+    // Boot 4 的 starter-web 不再传递 Jackson 2（改用 Jackson 3 / tools.jackson），
+    // 而本模块源码 import com.fasterxml.jackson.databind.ObjectMapper，必须显式补。
+    implementation libs.jackson.databind
+    implementation libs.hutool.all
+    implementation libs.commons.lang3
+    implementation libs.commons.io
+    runtimeOnly libs.mysql.connector.j
+
+    testImplementation libs.spring.boot.starter.test
+    // 原来在根 build.gradle 里钉死了 junit-platform-launcher:1.10.2，
+    // 那会和 Boot BOM 管理的 junit-platform 版本打架，现在跟着 BOM 走。
+    testRuntimeOnly libs.junit.platform.launcher
 }
 
 // AxuuDatabaseSearchApplicationTests 是 @SpringBootTest contextLoads：

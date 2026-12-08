@@ -46,8 +46,8 @@ subprojects {
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
         testLogging {
-            events 'failed', 'skipped'
-            exceptionFormat 'full'
+            events = ['failed', 'skipped']
+            exceptionFormat = 'full'
         }
         systemProperty 'file.encoding', 'UTF-8'
     }

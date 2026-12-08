@@ -1,0 +1,47 @@
+# 全仓唯一的版本来源。原来 3.2.5 / 4.0.7 这种数字散落在根和两个模块的 build.gradle 里，
+# 升一次版本要改三处、还容易漏，IDEA 的"依赖版本过旧"提示也就一直挂着。
+# 现在只改这个文件。
+#
+# 用 platform() 导入 spring-boot-dependencies BOM 来统一 Spring / Jackson 家族，
+# 而不是引 io.spring.dependency-management 插件：那个插件会在 configuration 解析完成之后
+# 再回改依赖属性，Gradle 8 报 deprecation、Gradle 9 直接报错；platform() 是 Gradle 原生机制。
+
+[versions]
+springBoot = "4.0.10"
+jackson = "2.18.12"
+jakartaServlet = "6.1.0"
+# 以下不在 Boot 的 BOM 里，必须自己钉住。
+# 3.x 是给 Spring Boot 3 用的，4.x 才对应 Spring Boot 4（javax/jakarta 与自动装配入口都变了）。
+# 整仓统一到 4，否则同一个构建里 Spring Boot Gradle 插件只能有一个版本，必然出现错配。
+mybatisStarter = "4.1.0"
+pagehelperStarter = "4.1.1"
+hutool = "5.8.48"
+commonsLang3 = "3.22.0"
+commonsIo = "2.22.0"
+
+[libraries]
+# --- Spring Boot 家族（版本由 BOM 统管，这里只声明坐标） ---
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
+spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure" }
+spring-boot-configuration-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+# --- 需要显式版本 ---
+spring-boot-starter-web-pinned = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "springBoot" }
+spring-boot-autoconfigure-pinned = { module = "org.springframework.boot:spring-boot-autoconfigure", version.ref = "springBoot" }
+spring-boot-configuration-processor-pinned = { module = "org.springframework.boot:spring-boot-configuration-processor", version.ref = "springBoot" }
+spring-boot-starter-test-pinned = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "springBoot" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api", version.ref = "jakartaServlet" }
+mybatis-spring-boot-starter = { module = "org.mybatis.spring.boot:mybatis-spring-boot-starter", version.ref = "mybatisStarter" }
+pagehelper-spring-boot-starter = { module = "com.github.pagehelper:pagehelper-spring-boot-starter", version.ref = "pagehelperStarter" }
+hutool-all = { module = "cn.hutool:hutool-all", version.ref = "hutool" }
+commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang3" }
+commons-io = { module = "commons-io:commons-io", version.ref = "commonsIo" }
+# mysql 驱动交给 BOM：Boot 4 管理的是 com.mysql:mysql-connector-j
+mysql-connector-j = { module = "com.mysql:mysql-connector-j" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }

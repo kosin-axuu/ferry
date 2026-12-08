@@ -9,26 +9,26 @@ plugins {
 
 description = '文件下载、断点续传、秒传、分片上传'
 
-ext {
-    springBootVersion = '4.0.7'
-    springVersion = '7.0.11'
-    jacksonVersion = '2.18.12'
-}
 
 java {
     withSourcesJar()
     withJavadocJar()
 }
 
+// 版本一律取自 gradle/libs.versions.toml。
+// 注意这里用的是 -pinned 坐标（带 version.ref），不是 platform BOM：
+// 本模块是**对外发布的库**，把 BOM 导进 api/implementation 会让 POM 里多出 dependencyManagement，
+// 反过来影响调用方的版本解析。库就把版本写死在 POM 里，交给调用方去统一。
 dependencies {
-    // Web 能力 provided + optional：非 Web 服务引用本 starter 不会被拖进 Tomcat
-    compileOnly "org.springframework.boot:spring-boot-starter-web:${springBootVersion}"
-    compileOnly "jakarta.servlet:jakarta.servlet-api:6.1.0"
-    api "org.springframework.boot:spring-boot-autoconfigure:${springBootVersion}"
-    api "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
-    // 编译期生成 spring-configuration-metadata.json，IDE 里能提示 axuu.ferry.*
-    annotationProcessor "org.springframework.boot:spring-boot-configuration-processor:${springBootVersion}"
-    compileOnly "org.springframework.boot:spring-boot-configuration-processor:${springBootVersion}"
+    // Web 能力 provided：非 Web 服务引用本 starter 不会被拖进 Tomcat
+    compileOnly libs.spring.boot.starter.web.pinned
+    compileOnly libs.jakarta.servlet.api
+    api libs.spring.boot.autoconfigure.pinned
+    api libs.jackson.databind
+    // 编译期生成 spring-configuration-metadata.json，IDE 里才能提示 axuu.ferry.*。
+    // 之前同一个坐标又 compileOnly 声明了一遍——代码里并没有引用 processor 的类，
+    // 这份重复声明只会让 IDEA 报"duplicate dependency"，删掉。
+    annotationProcessor libs.spring.boot.configuration.processor.pinned
 }
 
 // 验证脚本专用配置：只跑端到端冒烟，不进产物 jar，也不污染发布 POM。

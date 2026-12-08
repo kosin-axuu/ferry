@@ -15,3 +15,8 @@ project(":kosin-ferry").projectDir = file("axuu-ferry")
 
 include "kosin-datasearch"
 project(":kosin-datasearch").projectDir = file("axuu-datasearch")
+
+// 示例宿主应用：引入 kosin-ferry，给 axuu-ferry-web 提供后端接口。
+// 以后要挂 kosin-datasearch 或其他 starter，照这个写法再加一对即可。
+include "kosin-example"
+project(":kosin-example").projectDir = file("axuu-example")

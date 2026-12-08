@@ -94,11 +94,11 @@ npm install
 npm run dev
 ```
 
-前端默认请求同源 `/api`，由 Vite dev proxy 转发到 `http://127.0.0.1:8080`，**开发期不用在后端配 CORS**：
+前端默认请求同源 `/api`，由 Vite dev proxy 转发到 `http://127.0.0.1:9080`，**开发期不用在后端配 CORS**：
 
 ```js
 // vite.config.js
-const BACKEND = process.env.FERRY_BACKEND || "http://127.0.0.1:8080";
+const BACKEND = process.env.FERRY_BACKEND || "http://127.0.0.1:9080";
 
 server: {
   port: 5173,
@@ -277,20 +277,29 @@ if (now - since > 500) {
 
 哈希是把文件切块**流式喂给** `spark.append(buffer)`，中间结果只占几十个字节的哈希状态；分片才是真正要落网络、落磁盘的单位。所以哈希块大一点省 IO 次数，分片小一点便于重试（失败的代价小）。
 
-### 2.8 超大文件的分片数保护
+### 2.8 单文件容量上限：由服务端两个配置相乘决定
 
-后端 `axuu.ferry.ingest.max-chunk-count` 默认 10000。分片 4MB × 10000 = **单文件约 40GB 上限**，再大 `init` 就会被拒。
+`init` 之前必须知道这条约束，否则用户上传大文件会拿到一个看不懂的 400：
 
-前端不打算把这个错误原样抛给用户，而是在 `init` 之前先自检并按比例放大分片：
-
-```js
-if (Math.ceil(task.size / wanted) > this.maxChunkCount) {
-  task.chunkSize = Math.ceil(task.size / this.maxChunkCount);
-  task.notice = "文件过大，分片自动放大到 XX MB";
+```java
+// IngestService#init
+long size = chunkSize > 0 ? Math.min(chunkSize, ingest.getDefaultChunkSize()) : ingest.getDefaultChunkSize();
+if (chunks > ingest.getMaxChunkCount()) {
+    throw new IllegalArgumentException("分片数过多: " + chunks + " > 10000，请增大 chunkSize");
 }
 ```
 
-代价是大分片重试更贵，但至少能传。**这是"客户端提前对齐服务端约束"的通用套路**——与其依赖服务端返回一个看不懂的 400，不如在本地按同样的公式换算。
+结论有两条：
+
+1. **客户端只能要求更小的分片，不能放大**（服务端取 `min`）。所以前端绝不擅自修改 `chunkSize`，
+   只把自己期望的值报上去，**真正生效的大小以 `init` 响应里的 `session.chunkSize` 为准**
+   （`applySession()` 会用服务端返回值覆盖本地值，后面的切片也用它）。
+2. **单文件上限 = 服务端 `default-chunk-size` × `max-chunk-count`**。默认 4MB × 10000 ≈ **40GB**；
+   `kosin-example` 里配的是 8MB，所以是 80GB。
+
+那句"请增大 chunkSize"的报错文案其实**误导客户端**——它增大不了，该改的是服务端配置。
+前端因此直接把服务端原文显示出来，让运维看一眼就知道要动 `axuu.ferry.ingest.default-chunk-size`，
+而不是在界面上演一个"自动优化"然后把失败原因藏起来。
 ### 2.9 前后端接口契约对照
 
 `src/api/ferry.js` 与后端 Controller 一一对应，没有一处是猜的：
@@ -585,7 +594,7 @@ delay = baseDelay * 2^(n-1) + random * 300
 
 **更讲究的实现是动态调整**：连续失败就翻倍分片大小（说明链路不稳），连续成功且耗时短就适当缩小（让进度更平滑）。前端界面上留了分片大小输入框，就是为了让这套策略可被手工验证。
 
-另外别忘了**服务端约束要前置到客户端校验**，见 [2.8](#28-超大文件的分片数保护)：超过 10000 片就自动放大分片，而不是抛一个用户看不懂的 400。
+另外要记住**分片大小不是客户端说了算**：服务端会取 `min(chunkSize, default-chunk-size)`，单文件上限由服务端两个配置相乘决定，详见 [2.8](#28-单文件容量上限由服务端两个配置相乘决定)。
 
 ### Q6 怎么保证合并后的文件是完整的？
 
@@ -686,18 +695,20 @@ delay = baseDelay * 2^(n-1) + random * 300
 
 ### Q13 上传会话和临时分片怎么回收？
 
-有 TTL，有显式清理，但**没有后台 GC**，这是当前实现的一个诚实短板：
+三条路径，都有，**包括后台清扫**：
 
-| 触发 | 行为 |
-| --- | --- |
-| `axuu.ferry.ingest.session-ttl` = 2h | 会话过期，后续 `GET /upload/{id}` 返回 404 |
-| 客户端主动 `DELETE /upload/{id}` | 立即删除 `parts/{uploadId}/` 下所有分片 |
-| 前端"取消并清理"按钮 | 一定会调上面这个 DELETE（暂停不会） |
+| 触发 | 行为 | 位置 |
+| --- | --- | --- |
+| 定时清扫 | 扫内存会话表，`lastActiveAt` 超过 `session-ttl`（默认 2h）就调 `abort()`，**连带删掉 `parts/{uploadId}/` 分片** | `IngestService#purgeExpired` |
+| 惰性回收 | 任何请求进来先检查 TTL，过期就地 `abort()` 并抛"上传会话已超时回收，请重新 init" | `IngestService#require` |
+| 客户端主动 | `DELETE /upload/{id}` 立即清（前端"取消并清理"按钮一定调它，暂停不调） | `IngestController#abort` |
 
-**问题**：会话过期之后，`parts/` 目录谁来删？如果只靠 TTL 判断、没有清扫任务，磁盘会被孤儿分片慢慢占满——这是所有"分片暂存"设计的通用必答题。
+清扫周期在自动装配里定死为 `max(60s, sessionTtl / 2)`，所以最坏情况下过期会话会多占半个 TTL 的空间。
 
-正确做法是加一个定时任务：扫 `parts/`，对每个目录取 `max(mtime)`，超过 `session-ttl` 的直接整目录删；配合"最后访问时间"或引用计数更稳。前端这边则提供 `GET /file/upload/list` 把进行中会话列出来，便于人工排查和容量对账。
-
+**仍然有一个真实缺口**：`purgeExpired()` 遍历的是内存 `sessions` map。如果进程在分片传完之前就崩了、
+或者会话是从旧版本进程留下的，重启后 map 是空的，那些 `parts/` 目录就再也扫不到、变成永久孤儿。
+补法是启动时对比一次 `parts/` 目录与 `sessions`，把没有归属的目录直接删掉。
+`GET /api/file/upload/list` 可以在运行期人工核对，但替代不了这个启动清理。
 ### Q14 大文件为什么不能一次读进内存？
 
 三个硬限制：
@@ -802,7 +813,7 @@ await api.uploadChunk(uploadId, index, blob, signal);   // Blob 惰性，读的�
 2. **哈希在主线程算**（3.3）。4GB 文件即便让帧也会明显吃一个核。应改成 Web Worker + `FileSystemFileHandle`，或至少把 spark-md5 搬进 Worker 用 `Transferable` 传 `ArrayBuffer`。
 3. **没有鉴权与用户隔离**（Q2）。`digest` 目前是全仓库唯一键，等于"哈希即凭证"。上生产必须加 `scope` + 权限层 + 探测接口限流。
 4. **上传会话没有属主控制**（Q12）。两端同传一个文件会白耗一倍带宽。
-5. **过期会话的孤儿分片没有后台 GC**（Q13）。需要扫 `parts/` 的定时清理任务。
+5. **进程崩溃遗留的 `parts/` 目录无人认领**（Q13）：`purgeExpired()` 只遍历内存会话表，重启后 map 为空，那些目录就成了永久孤儿。应补一次启动对账。
 6. **拿不到真实字节级上传进度**（Q17）。需要 XHR 回退或 `ReadableStream` 请求体。
 7. **多标签页会互相覆盖同一个任务的状态**，`localStorage` / IndexedDB 都是共享的，需要 `BroadcastChannel` 或 Web Locks API 做互斥。
 8. **`download.js` 用固定 1 秒轮询**，任务多时请求数线性涨。应当：可见时才轮、无活跃任务时停（已实现）、失败退避、或者改成 SSE / WebSocket 推进度。

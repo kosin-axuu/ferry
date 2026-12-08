@@ -23,6 +23,14 @@ import java.util.Map;
 @SuppressWarnings("all")
 public class FeatureSearchHandlerInterceptor extends FeatureSearchThreadLocal implements HandlerInterceptor {
 
+    /**
+     * Spring Framework 7 removed the single-arg constructor of ContentCachingRequestWrapper,
+     * the content cache limit (bytes) must now be given explicitly. What gets cached here is
+     * the feature-search condition JSON, so 1MB is far more than enough; anything beyond
+     * the limit is simply not cached, so the condition body must stay under this size.
+     */
+    private static final int CONTENT_CACHE_LIMIT = 1024 * 1024;
+
     private final Logger log = LoggerFactory.getLogger(getClass());
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -42,7 +50,7 @@ public class FeatureSearchHandlerInterceptor extends FeatureSearchThreadLocal im
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         if (HttpMethod.POST.matches(request.getMethod()) && !new StandardServletMultipartResolver().isMultipart(request)) {
-            ContentCachingRequestWrapper cachingRequest = new ContentCachingRequestWrapper(request);
+            ContentCachingRequestWrapper cachingRequest = new ContentCachingRequestWrapper(request, CONTENT_CACHE_LIMIT);
             request = cachingRequest;
             String body = new String(cachingRequest.getContentAsByteArray(), cachingRequest.getCharacterEncoding());
             if (StringUtils.isNotBlank(body)) {

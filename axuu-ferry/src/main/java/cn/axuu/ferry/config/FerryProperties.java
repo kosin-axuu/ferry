@@ -16,7 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       base-dir: ./ferry-store
  *       default-chunk-size: 4MB
  *     client:
- *       base-url: http://127.0.0.1:8080
+ *       base-url: http://127.0.0.1:9080
  *       parallelism: 4
  * </pre>
  *

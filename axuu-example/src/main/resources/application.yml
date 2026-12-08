@@ -1,0 +1,79 @@
+server:
+  port: 9080
+
+spring:
+  application:
+    name: kosin-example
+
+  servlet:
+    multipart:
+      # ------------------------------------------------------------------
+      # 这个值必须 >= 上传时的"单个分片大小"，否则第一个分片就会被容器拒掉。
+      # Spring Boot 默认只有 1MB，而 kosin-ferry 的分片默认是 8MB —— 不改这里，
+      # 前端上传会拿到一个看不出原因的 500（SizeLimitExceededException）。
+      #
+      # 怎么算才"合适"：前端会把分片上限限制在 max-chunk-count(10000) 片以内，
+      # 所以单个分片最大约等于 文件总大小 / 10000。要让 640GB 的文件也能传，
+      # 64MB 就够；再大的文件才会撞到这个限制，那时应该改的是分片策略而不是无脑加大。
+      # 反过来说分片设得越大，失败重试的代价也越大，64MB 是"够宽但不过分"的取值。
+      # ------------------------------------------------------------------
+      max-file-size: 64MB
+      # 一次请求只带一个分片，多留 2MB 给 multipart 的边界与表单字段
+      max-request-size: 66MB
+      # 超过 2MB 就落磁盘临时文件，不把整个分片压在堆上（这里才是 DataSize，可以写 MB）
+      file-size-threshold: 2MB
+
+  # 让容器知道还有更大的 multipart 请求要吞掉，避免连接被提前掐断
+  mvc:
+    problemdetails:
+      enabled: false
+
+axuu:
+  ferry:
+    enabled: true
+
+    # ---------- 秒传 + 分片上传 ----------
+    ingest:
+      enabled: true
+      base-dir: ./ferry-store
+      # 前端"摘要算法"下拉框必须选同一个值：complete 阶段服务端按这里的算法重算整文件摘要，
+      # 和客户端 init 时报上来的 digest 比对，不一致就丢弃整个文件。
+      digest-algorithm: MD5
+      default-chunk-size: 8388608      # 8MB，单位是字节：这里是 Long，不是 DataSize，写 8MB 会绑定失败
+      max-chunk-count: 10000
+      # 0 = 不限制单文件大小（单位字节），交给 max-chunk-count 和上面的 multipart 上限去卡
+      max-file-size: 0
+      # 上传会话 2 小时过期；过期后 parts/ 下的残片需要另外清理
+      session-ttl: 7200000
+      overwrite-same-name: false
+      # 要限制扩展名就打开这里，默认不限制
+      # allowed-extensions: [mp4, zip, iso]
+
+    # ---------- 客户端（宿主自己调自己，用于演示完整闭环） ----------
+    # 注意 axuu.ferry.client.enabled 默认是 false，不显式打开就不会装配 FerryClient；
+    # 而一旦打开，base-url 是必填项，否则启动即失败（这是 starter 里的校验，故意 fail-fast）。
+    client:
+      enabled: true
+      base-url: http://127.0.0.1:9080
+      api-path: /api/file
+      digest-algorithm: MD5
+      parallelism: 4
+      max-retries: 3
+      connect-timeout: 15000
+      read-timeout: 60000
+
+    # ---------- 服务端下载 ----------
+    download:
+      enabled: true
+      thread-count: 4
+      min-size-for-multi-thread: 4194304  # 4MB，同样是字节数
+      buffer-size: 65536             # 64KB，单位字节（Integer）
+      connect-timeout: 15000
+      read-timeout: 30000
+      max-retries: 3
+      retry-backoff: 1000
+      max-tracked-tasks: 512
+
+logging:
+  level:
+    cn.axuu.ferry: INFO

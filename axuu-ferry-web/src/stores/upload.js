@@ -40,11 +40,8 @@ export const useUploadStore = defineStore("upload", {
     tasks: [],
     concurrency: 3,
     chunkSize: 4 * 1024 * 1024,
-    // 必须与后端 axuu.ferry.ingest.max-chunk-count 对齐（默认 10000）。
-    // 分片 4MB × 10000 片 = 单文件约 40GB 上限；再大的文件不改小片数就会被 init 直接拒掉，
-    // 所以这里在前端先按文件大小自动把分片放大，而不是等用户拿到一个 400。
-    maxChunkCount: 10000,
-    algorithm: "MD5",
+    // 分片大小只是"期望值"：服务端会取 min(chunkSize, default-chunk-size)，客户端无权放大。
+    // 因此这里不设 maxChunkCount 之类的假旋钮，一切以 init 回传的 session.chunkSize 为准。
     saved: [], // IndexedDB 里的历史断点，用于"没选文件也能看到上次传到哪"
   }),
   actions: {
@@ -89,14 +86,12 @@ export const useUploadStore = defineStore("upload", {
         task.algorithm = String(this.algorithm || "MD5").toUpperCase();
 
         task.phase = "init";
-        // 超大文件保护：先算需要多少片，超过后端上限就按比例放大分片大小
-        const wanted = task.chunkSize || this.chunkSize;
-        if (task.size > 0 && Math.ceil(task.size / wanted) > this.maxChunkCount) {
-          task.chunkSize = Math.ceil(task.size / this.maxChunkCount);
-          task.notice = "文件过大，分片自动放大到 " + Math.round(task.chunkSize / 1024 / 1024) + "MB";
-        } else {
-          task.chunkSize = wanted;
-        }
+        // 服务端是 Math.min(chunkSize, defaultChunkSize)：客户端只能要求更小分片，**无权放大**。
+        // 所以这里不能自作主张改数字，只把自己期望的值报上去，真正生效的大小以 init 响应里的
+        // session.chunkSize 为准（applySession 会用服务端返回值覆盖本地值）。
+        // 单文件上限 = 服务端 default-chunk-size × max-chunk-count，超了会拿到 400 "分片数过多"，
+        // 要改的是服务端配置而不是前端。
+        task.chunkSize = task.chunkSize || this.chunkSize;
         const session = await withRetry(
           () => api.initUpload({
             digest: task.digest,
@@ -231,3 +226,4 @@ export const useUploadStore = defineStore("upload", {
     },
   },
 });
+
