@@ -1,10 +1,17 @@
-HELP.md
+### Gradle（本项目已全面切换为 Gradle 构建）###
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
+**/src/test/**/output/
+
+### Maven 遗留规则（保留以防回退，正常情况下不会再产生）###
 target/
 .mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+!maven-wrapper.properties
 
-### STS ###
+### 其他 IDE / 工具 ###
+HELP.md
 .apt_generated
 .classpath
 .factorypath
@@ -14,20 +21,22 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-/.idea/
+.idea/*
 *.iws
 *.iml
 *.ipr
+out/
 
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/
 /dist/
 /nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
+/.vscode/
+
+### 运行期产物 ###
+ferry-store/
+logs/
+*.log

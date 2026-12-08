@@ -1,0 +1,109 @@
+//
+// axuu 聚合根。各模块差异写在它自己的 build.gradle 里，这里只放公共约定。
+//
+plugins {
+    // 3.2.5 = 两个模块原 pom 的 spring-boot.version。库模块不 apply，应用模块才 apply
+    id 'org.springframework.boot' version '3.2.5' apply false
+}
+
+allprojects {
+    group = 'cn.axuu'
+    version = '0.0.1-SNAPSHOT'
+}
+
+subprojects {
+    apply plugin: 'java'
+
+    repositories {
+        // 先命中本地 .m2，缺的再走中央仓库
+        mavenLocal()
+        mavenCentral()
+    }
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        // release 比 source/target 严格，能挡住高版本 JDK 链到不该用的 API
+        options.release = 17
+    }
+
+    tasks.withType(Javadoc).configureEach {
+        options.encoding = 'UTF-8'
+        options.charSet = "UTF-8"
+        options.docEncoding = "UTF-8"
+        options.addBooleanOption('Xdoclint:none', true)
+    }
+
+    // Gradle 8 会自动补 launcher，并为此报 deprecation（9 直接不再自动加载）。
+    // 显式钉到与 junit-jupiter 5.10.2 配套的 platform 1.10.2。
+    dependencies {
+        testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.10.2"
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        testLogging {
+            events 'failed', 'skipped'
+            exceptionFormat 'full'
+        }
+        systemProperty 'file.encoding', 'UTF-8'
+    }
+
+    // 中文文件名与正文依赖默认字符集，跑验证脚本时显式指定
+    tasks.withType(JavaExec).configureEach {
+        systemProperty 'file.encoding', 'UTF-8'
+    }
+}
+
+// 一条命令跑完各模块端到端验证。
+// 用任务路径而不是遍历子任务：后者在配置期会让根任务把自己的同名子任务也算进去，形成循环依赖。
+// 新增带 verify 的模块时，在下面补一行即可。
+tasks.register('verifyAll') {
+    group = "verification"
+    description = "执行各子模块的端到端验证"
+    dependsOn ':kosin-ferry:verify'
+}
+
+
+//
+// 发布目标：内网 Nexus。对应原 pom 的 <distributionManagement>。
+// 原 pom 两个仓库共用一个 server id（wangrm-maven），按 version 是否以 -SNAPSHOT
+// 结尾决定落 snapshots 还是 releases，这里保持同样的判断。
+// 凭据不进仓库：原来靠 ~/.m2/settings.xml（本机已无此文件），改从 Gradle 属性读，
+// 写在 ~/.gradle/gradle.properties 里：wangrmUsername / wangrmPassword。
+//
+subprojects {
+    plugins.withId('maven-publish') {
+        publishing {
+            repositories {
+                maven {
+                    name = 'wangrmNexus'
+                    url = version.toString().endsWith('-SNAPSHOT')
+                            ? 'http://10.0.8.8:9091/repository/maven-snapshots/'
+                            : 'http://10.0.8.8:9091/repository/maven-releases/'
+                    // 内网 Nexus 只有 http，Gradle 7+ 默认拒绝明文协议
+                    allowInsecureProtocol = true
+                    credentials {
+                        // 缺省成空串：否则 Gradle 8 的属性校验会先于下面的 doFirst 报错，
+                        // 只会甩出 "property credentials.username doesn't have a configured value"
+                        username = (project.findProperty('wangrmUsername') ?: '') as String
+                        password = (project.findProperty('wangrmPassword') ?: '') as String
+                    }
+                }
+            }
+        }
+
+        // 没配凭据时 Nexus 只会回一个 401，看不出原因，这里提前给出明确提示
+        tasks.matching { it.name == 'publishMavenPublicationToWangrmNexusRepository' }.configureEach {
+            doFirst {
+                if (!project.findProperty('wangrmUsername')) {
+                    throw new GradleException('Nexus credentials missing. Set wangrmUsername / wangrmPassword in ~/.gradle/gradle.properties (or pass -PwangrmUsername=... -PwangrmPassword=...)')
+                }
+            }
+        }
+    }
+}

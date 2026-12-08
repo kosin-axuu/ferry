@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "axuu"
+
+// 模块名与目录名解耦：磁盘目录仍叫 axuu-*，而 Gradle 项目名（= Maven 的 artifactId）叫 kosin-*。
+// 只改 include 而不指定 projectDir 的话，Gradle 会去找并不存在的 kosin-ferry/ 目录，
+// 于是那个项目既没有 build.gradle 也没有任务，整个模块会被静默构建出来一个空壳。
+include "kosin-ferry"
+project(":kosin-ferry").projectDir = file("axuu-ferry")
+
+include "kosin-datasearch"
+project(":kosin-datasearch").projectDir = file("axuu-datasearch")
