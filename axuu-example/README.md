@@ -30,11 +30,11 @@ dependencies {
 
 ## 两个必须知道的配置坑
 
-### 1. `axuu.ferry.*` 里的 size 字段是**裸字节数**，不是 DataSize
+### 1. `axuu.file.*` 里的 size 字段是**裸字节数**，不是 DataSize
 
 ```yaml
 axuu:
-  ferry:
+  file:
     ingest:
       default-chunk-size: 8388608        # 对：8MB 的字节数
     download:
@@ -45,10 +45,10 @@ axuu:
 写成 `8MB` / `64KB` 会在启动时直接抛：
 
 ```
-BindException: Failed to bind properties under 'axuu.ferry.download.buffer-size' to int
+BindException: Failed to bind properties under 'axuu.file.download.buffer-size' to int
 ```
 
-因为 `FerryProperties` 里这些字段声明的是 `Long` / `Integer`，不是 Spring 的 `DataSize`。
+因为 `FileProperties` 里这些字段声明的是 `Long` / `Integer`，不是 Spring 的 `DataSize`。
 **这和 `spring.servlet.multipart.max-file-size: 64MB` 正好相反**——那个类才是 `DataSize`，可以带单位。
 同一个文件里两种风格并存，是这类配置最容易踩的地方。
 
@@ -62,7 +62,7 @@ Spring Boot 默认只有 **1MB**。分片超过它，第一个分片就被容器
 但要清楚**单文件容量上限其实不由 multipart 决定**，而是服务端两个配置相乘：
 
 ```
-单文件最大 ≈ axuu.ferry.ingest.default-chunk-size × max-chunk-count
+单文件最大 ≈ axuu.file.ingest.default-chunk-size × max-chunk-count
 ```
 
 因为 `IngestService#init` 会取 `Math.min(chunkSize, defaultChunkSize)` —— **客户端只能要求更小分片，

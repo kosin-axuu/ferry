@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from "vue";
-import { getBase, setBase } from "../api/ferry.js";
+import { getBase, setBase } from "../api/file.js";
 import { useUploadStore } from "../stores/upload.js";
 import { ALGORITHMS } from "../utils/digest.js";
 

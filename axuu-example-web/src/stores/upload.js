@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import * as api from "../api/ferry.js";
+import * as api from "../api/file.js";
 import { computeDigest } from "../utils/digest.js";
 import { runPool, withRetry, isAbort, abortError } from "../utils/pool.js";
 import * as resume from "../utils/resume.js";

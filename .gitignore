@@ -37,6 +37,6 @@ out/
 /.vscode/
 
 ### 运行期产物 ###
-ferry-store/
+file-store/
 logs/
 *.log

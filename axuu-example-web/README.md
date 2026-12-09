@@ -60,11 +60,11 @@ spring:
       max-request-size: 64MB
 
 axuu:
-  ferry:
+  file:
     enabled: true
     ingest:
       enabled: true
-      base-dir: ./ferry-store          # 仓库根，分片暂存与正式文件都在这
+      base-dir: ./file-store          # 仓库根，分片暂存与正式文件都在这
       digest-algorithm: MD5            # 必须和前端下拉框选的一致
       default-chunk-size: 4MB
       max-chunk-count: 10000           # 分片数上限，决定单文件最大体积
@@ -98,7 +98,7 @@ npm run dev
 
 ```js
 // vite.config.js
-const BACKEND = process.env.FERRY_BACKEND || "http://127.0.0.1:9080";
+const BACKEND = process.env.EXAMPLE_BACKEND || "http://127.0.0.1:9080";
 
 server: {
   port: 5173,
@@ -108,7 +108,7 @@ server: {
 }
 ```
 
-后端不在 8080 就 `FERRY_BACKEND=http://127.0.0.1:9090 npm run dev`。
+后端不在 8080 就 `EXAMPLE_BACKEND=http://127.0.0.1:9090 npm run dev`。
 页面右上角还能直接改接口地址（写进 `localStorage`，改完刷新生效），方便对着不同环境切。
 
 生产部署两种都行：`npm run build` 出 `dist/`，用 Nginx 把 `/api` 反代到后端；或者把 `dist/` 丢进 Spring Boot 的 `static/` 里同源托管（那时 proxy 就不需要了）。
@@ -129,7 +129,7 @@ dist/assets/index-*.css        3 kB
 src/
 ├── main.js                 createApp + createPinia
 ├── App.vue                 三个 Tab 的外壳
-├── api/ferry.js            REST 客户端，只做 HTTP，不含业务
+├── api/file.js            REST 客户端，只做 HTTP，不含业务
 ├── utils/
 │   ├── digest.js           增量算摘要（MD5 走 spark-md5，其余走 Web Crypto）
 │   ├── pool.js             并发池 + 指数退避重试 + Abort 判定
@@ -146,7 +146,7 @@ src/
     └── LibraryPanel.vue    文件列表、摘要查重、进行中会话、本机导入
 ```
 
-依赖方向是单向的：`components → stores → api/utils`。`utils` 不认识 `stores`，`api` 不认识任何人——所以换成 React 只需要重写 `components` 和 `stores`，`api/ferry.js` 一行不用改。
+依赖方向是单向的：`components → stores → api/utils`。`utils` 不认识 `stores`，`api` 不认识任何人——所以换成 React 只需要重写 `components` 和 `stores`，`api/file.js` 一行不用改。
 ---
 
 ## 二、设计思路
@@ -298,11 +298,11 @@ if (chunks > ingest.getMaxChunkCount()) {
    `kosin-example` 里配的是 8MB，所以是 80GB。
 
 那句"请增大 chunkSize"的报错文案其实**误导客户端**——它增大不了，该改的是服务端配置。
-前端因此直接把服务端原文显示出来，让运维看一眼就知道要动 `axuu.ferry.ingest.default-chunk-size`，
+前端因此直接把服务端原文显示出来，让运维看一眼就知道要动 `axuu.file.ingest.default-chunk-size`，
 而不是在界面上演一个"自动优化"然后把失败原因藏起来。
 ### 2.9 前后端接口契约对照
 
-`src/api/ferry.js` 与后端 Controller 一一对应，没有一处是猜的：
+`src/api/file.js` 与后端 Controller 一一对应，没有一处是猜的：
 
 | 前端函数 | HTTP | 后端方法 | 返回 |
 | --- | --- | --- | --- |
@@ -358,7 +358,7 @@ sb.append(Character.forDigit((b >> 4) & 0xF, 16));
 
 如果前端图省事 `.toUpperCase()`，结果是：文件真的传完了（因为服务端只做字符串相等比较），但**永远不会命中秒传**，而且不会报任何错——这种"静默失效"最难查。所以 `LibraryPanel` 里保留了一个"秒传探测"输入框，专门用来人工核对。
 
-另一处对齐：前端下拉选的算法必须等于后端 `axuu.ferry.ingest.digest-algorithm`。因为 `complete` 时服务端会用**自己配置的算法**重读整文件算摘要，和客户端传来的 `digest` 比对。前端算 MD5、服务端配 SHA-256 → 每次合并都被判"摘要不符"而丢弃。
+另一处对齐：前端下拉选的算法必须等于后端 `axuu.file.ingest.digest-algorithm`。因为 `complete` 时服务端会用**自己配置的算法**重读整文件算摘要，和客户端传来的 `digest` 比对。前端算 MD5、服务端配 SHA-256 → 每次合并都被判"摘要不符"而丢弃。
 
 ### 3.2 `crypto.subtle` 干不了这件事
 
@@ -762,7 +762,7 @@ await api.uploadChunk(uploadId, index, blob, signal);   // Blob 惰性，读的�
 | 摘要造假 | 客户端谎报 digest | init 不认 / complete 拒绝 |
 | 监听器回调 | 注册 `DownloadTaskListener` | 进度、完成、失败各回调一次 |
 
-前端的验证方式不同：靠 `FERRY_BACKEND` 指到本地后端，手动做"传一半点暂停 / 刷新页面 / 关浏览器再开"，观察 IndexedDB 记录和 `parts/` 目录是否吻合——**磁盘和索引才是真相，界面只是投影**。
+前端的验证方式不同：靠 `EXAMPLE_BACKEND` 指到本地后端，手动做"传一半点暂停 / 刷新页面 / 关浏览器再开"，观察 IndexedDB 记录和 `parts/` 目录是否吻合——**磁盘和索引才是真相，界面只是投影**。
 
 ### Q17 为什么不用 axios？
 
@@ -788,7 +788,7 @@ await api.uploadChunk(uploadId, index, blob, signal);   // Blob 惰性，读的�
 | 404 到底是错误还是业务语义 | 把"没命中秒传"弹成报错 |
 | multipart 大小上限 | 500，看不出跟大小有关 |
 
-**结论一句话**：接口契约里最危险的不是"会报错的字段"，而是"能静默跑出错误结果的字段"。所以我在 `api/ferry.js` 里把字段名**照抄后端**、不做二次改名，并把 404/409/`X-Download-Progress` 这些语义显式处理，而不是统一压成"请求失败"。
+**结论一句话**：接口契约里最危险的不是"会报错的字段"，而是"能静默跑出错误结果的字段"。所以我在 `api/file.js` 里把字段名**照抄后端**、不做二次改名，并把 404/409/`X-Download-Progress` 这些语义显式处理，而不是统一压成"请求失败"。
 
 ---
 
@@ -825,15 +825,15 @@ await api.uploadChunk(uploadId, index, blob, signal);   // Blob 惰性，读的�
 
 | 关注点 | 前端 | 后端 |
 | --- | --- | --- |
-| 秒传 / 分片 REST | `src/api/ferry.js` | `web/IngestController.java` |
+| 秒传 / 分片 REST | `src/api/file.js` | `web/IngestController.java` |
 | 会话与差集计算 | `src/stores/upload.js#uploadMissing` | `service/IngestService.java` |
 | 分片落盘与原子改名 | —— | `service/impl/LocalFileService.java`、`service/PartSink.java` |
 | 摘要算法与 hex 规则 | `src/utils/digest.js` | `support/Digests.java` |
 | 下载任务与线程 | `src/stores/download.js` | `service/DownloadManager.java`、`service/abs/DownloadTask.java` |
 | 续传入口（自带 taskId） | `src/stores/download.js#reattach` | `web/DownloadController.java#doResume` |
-| Range 响应生成 | `src/api/ferry.js#taskFileUrl` | `support/RangeResponses.java` |
-| 配置项 | `src/components/SettingsBar.vue` | `config/FerryProperties.java`（前缀 `axuu.ferry`） |
-| 端到端验证 | 手动场景见第五节 | `src/verify/java/.../FerryVerify.java`、`FerryWebVerify.java` |
+| Range 响应生成 | `src/api/file.js#taskFileUrl` | `support/RangeResponses.java` |
+| 配置项 | `src/components/SettingsBar.vue` | `config/FileProperties.java`（前缀 `axuu.file`） |
+| 端到端验证 | 手动场景见第五节 | `src/verify/java/.../FileVerify.java`、`FileWebVerify.java` |
 
 后端跑全部验证：
 

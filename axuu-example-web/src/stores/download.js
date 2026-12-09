@@ -1,10 +1,10 @@
 import { defineStore } from "pinia";
-import * as api from "../api/ferry.js";
+import * as api from "../api/file.js";
 
 // 下载任务的"身份"必须落在本地：后端 DownloadManager 用 ConcurrentHashMap 存任务，
 // 进程重启后对象就没了。但已下完的分片在磁盘上，所以只要用同一个 taskId 再调一次
 // /download/start，后端会走 doResume 分支复用磁盘状态继续下 —— 这就是重启后续传。
-const LS_KEY = "ferry.download.tasks";
+const LS_KEY = "file.download.tasks";
 const ACTIVE = ["PENDING", "RUNNING"];
 const DONE = ["COMPLETED", "CANCELLED", "FAILED"];
 

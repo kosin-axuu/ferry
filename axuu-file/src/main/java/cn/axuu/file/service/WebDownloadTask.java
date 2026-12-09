@@ -1,6 +1,6 @@
 package cn.axuu.file.service;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.service.abs.DownloadTask;
 import cn.axuu.file.support.FileNames;
 import org.slf4j.Logger;
@@ -40,7 +40,7 @@ public class WebDownloadTask extends DownloadTask {
     private static final String UA = "Mozilla/5.0 (compatible; axuu-file/1.0)";
 
     public WebDownloadTask(String id, String originFilePath, String filename, int threadCount,
-                           FerryProperties.Download config, FileService fileService) {
+                           FileProperties.Download config, FileService fileService) {
         super(id, originFilePath, filename, threadCount, config, fileService);
     }
 
@@ -380,7 +380,7 @@ public class WebDownloadTask extends DownloadTask {
      * @param cfg   下载配置
      * @return 文件名，推断不到返回 null
      */
-    public static String detectFilename(String where, FerryProperties.Download cfg) {
+    public static String detectFilename(String where, FileProperties.Download cfg) {
         HttpURLConnection conn = null;
         try {
             conn = openAt(where, null, true, cfg);
@@ -396,7 +396,7 @@ public class WebDownloadTask extends DownloadTask {
     }
 
     private static HttpURLConnection openAt(String where, String range, boolean head,
-                                            FerryProperties.Download cfg) throws IOException {
+                                            FileProperties.Download cfg) throws IOException {
         HttpURLConnection conn = (HttpURLConnection) new URL(where).openConnection();
         conn.setRequestMethod(head ? "HEAD" : "GET");
         conn.setConnectTimeout(cfg.getConnectTimeout());

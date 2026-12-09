@@ -1,6 +1,6 @@
 package cn.axuu.file.service;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.factory.DownloadTaskFactory;
 import cn.axuu.file.service.abs.DownloadTask;
 import cn.axuu.file.service.abs.DownloadTask.Status;
@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  * 自己指定。已下载分片留在仓库目录里，因此应用重启后用同一个 ID 再提交一次，
  * 已完成分片会被自动跳过，只补差集。不指定 ID 则是一次全新下载。
  * <p>
- * 任务表只在内存，容量受 axuu.ferry.download.max-tracked-tasks 限制，
+ * 任务表只在内存，容量受 axuu.file.download.max-tracked-tasks 限制，
  * 超出后淘汰最早结束的任务（正在跑的一律保留）。要把历史落库，注册自定义
  * {@link DownloadTaskListener} 即可。
  *
@@ -48,7 +48,7 @@ public class DownloadManager {
 
     private final List<DownloadTaskFactory<? extends DownloadTask>> factories;
 
-    private final FerryProperties.Download config;
+    private final FileProperties.Download config;
 
     private final ExecutorService executor;
 
@@ -58,18 +58,18 @@ public class DownloadManager {
     private List<DownloadTaskListener> listeners;
 
     public DownloadManager(List<DownloadTaskFactory<? extends DownloadTask>> factories,
-                           FerryProperties properties) {
+                           FileProperties properties) {
         this(factories, properties, List.of());
     }
 
     public DownloadManager(List<DownloadTaskFactory<? extends DownloadTask>> factories,
-                           FerryProperties properties,
+                           FileProperties properties,
                            List<DownloadTaskListener> listeners) {
         this.factories = List.copyOf(factories);
         this.listeners = List.copyOf(listeners);
         this.config = properties.getDownload();
         this.executor = Executors.newCachedThreadPool(r -> {
-            Thread t = new Thread(r, "ferry-download");
+            Thread t = new Thread(r, "file-download");
             t.setDaemon(true);
             return t;
         });

@@ -1,6 +1,6 @@
 package cn.axuu.file.config;
 
-import cn.axuu.file.client.FerryClient;
+import cn.axuu.file.client.FileClient;
 import cn.axuu.file.factory.DownloadTaskFactory;
 import cn.axuu.file.factory.LocalDownloadTaskFactory;
 import cn.axuu.file.factory.WebDownloadTaskFactory;
@@ -30,43 +30,43 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * ferry 自动装配。引入本依赖后无需任何配置即可注入并使用下载/秒传能力：
+ * axuu-file 自动装配。引入本依赖后无需任何配置即可注入并使用下载/秒传能力：
  * <ul>
  *   <li>{@link FileService}：文件仓库，默认本地磁盘 + JSON 秒传索引；
  *       需要换成数据库、Redis 或对象存储时注册一个同类型 Bean 覆盖；</li>
  *   <li>{@link DownloadManager}：服务端下载（分片 + 断点续传）；</li>
  *   <li>{@link IngestService}：接收客户端上传（秒传 + 分片续传）；</li>
- *   <li>{@link FerryClient}：本机作为调用方访问远端 ferry 服务，默认关闭，
- *       配 {@code axuu.ferry.client.enabled=true} 才注册；</li>
+ *   <li>{@link FileClient}：本机作为调用方访问远端 axuu-file 服务，默认关闭，
+ *       配 {@code axuu.file.client.enabled=true} 才注册；</li>
  *   <li>两个 REST 控制器只在 Servlet Web 环境注册。</li>
  * </ul>
  * 全部 Bean 都是 {@code @ConditionalOnMissingBean}，用户随时可以自己接管。
- * 关掉总开关：{@code axuu.ferry.enabled=false}。
+ * 关掉总开关：{@code axuu.file.enabled=false}。
  *
  * @author kosin
  */
 @AutoConfiguration
-@EnableConfigurationProperties(FerryProperties.class)
-@ConditionalOnProperty(prefix = "axuu.ferry", name = "enabled", havingValue = "true", matchIfMissing = true)
-@Import({FerryAutoConfiguration.WebControllers.class})
-public class FerryAutoConfiguration {
+@EnableConfigurationProperties(FileProperties.class)
+@ConditionalOnProperty(prefix = "axuu.file", name = "enabled", havingValue = "true", matchIfMissing = true)
+@Import({FileAutoConfiguration.WebControllers.class})
+public class FileAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public FileService fileService(FerryProperties properties, ObjectProvider<ObjectMapper> objectMapper) {
+    public FileService fileService(FileProperties properties, ObjectProvider<ObjectMapper> objectMapper) {
         // 非 Web 环境可能没有 ObjectMapper，LocalFileService 内部会兜一个
         return new LocalFileService(properties, objectMapper.getIfAvailable());
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public WebDownloadTaskFactory webDownloadTaskFactory(FerryProperties properties, FileService fileService) {
+    public WebDownloadTaskFactory webDownloadTaskFactory(FileProperties properties, FileService fileService) {
         return new WebDownloadTaskFactory(properties, fileService);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public LocalDownloadTaskFactory localDownloadTaskFactory(FerryProperties properties, FileService fileService) {
+    public LocalDownloadTaskFactory localDownloadTaskFactory(FileProperties properties, FileService fileService) {
         return new LocalDownloadTaskFactory(properties, fileService);
     }
 
@@ -77,7 +77,7 @@ public class FerryAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public DownloadManager downloadManager(FerryProperties properties, FileService fileService,
+    public DownloadManager downloadManager(FileProperties properties, FileService fileService,
                                            ObjectProvider<DownloadTaskFactory<? extends DownloadTask>> factories,
                                            ObjectProvider<DownloadTaskListener> listeners) {
         List<DownloadTaskFactory<? extends DownloadTask>> chain = new ArrayList<>();
@@ -95,7 +95,7 @@ public class FerryAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public IngestService ingestService(FerryProperties properties, FileService fileService) {
+    public IngestService ingestService(FileProperties properties, FileService fileService) {
         return new IngestService(properties, fileService);
     }
 
@@ -105,13 +105,13 @@ public class FerryAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "axuu.ferry.client", name = "enabled", havingValue = "true")
-    public FerryClient ferryClient(FerryProperties properties, ObjectProvider<ObjectMapper> objectMapper) {
+    @ConditionalOnProperty(prefix = "axuu.file.client", name = "enabled", havingValue = "true")
+    public FileClient fileClient(FileProperties properties, ObjectProvider<ObjectMapper> objectMapper) {
         if (properties.getClient().getBaseUrl() == null || properties.getClient().getBaseUrl().isBlank()) {
-            throw new IllegalStateException("axuu.ferry.client.enabled=true 时必须配置 "
-                    + "axuu.ferry.client.base-url");
+            throw new IllegalStateException("axuu.file.client.enabled=true 时必须配置 "
+                    + "axuu.file.client.base-url");
         }
-        return new FerryClient(properties.getClient(), objectMapper.getIfAvailable());
+        return new FileClient(properties.getClient(), objectMapper.getIfAvailable());
     }
 
     /**
@@ -120,9 +120,9 @@ public class FerryAutoConfiguration {
      */
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    public FerryMaintenance ferryMaintenance(FerryProperties properties, IngestService ingestService,
+    public FileMaintenance fileMaintenance(FileProperties properties, IngestService ingestService,
                                                      FileService fileService) {
-        return new FerryMaintenance(properties, ingestService, fileService);
+        return new FileMaintenance(properties, ingestService, fileService);
     }
 
     /**
@@ -131,12 +131,12 @@ public class FerryAutoConfiguration {
     @AutoConfiguration
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnClass(name = "org.springframework.web.bind.annotation.RestController")
-    @ConditionalOnProperty(prefix = "axuu.ferry", name = "enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = "axuu.file", name = "enabled", havingValue = "true", matchIfMissing = true)
     protected static class WebControllers {
 
         @Bean
         @ConditionalOnMissingBean
-        @ConditionalOnProperty(prefix = "axuu.ferry.download", name = "enabled", havingValue = "true",
+        @ConditionalOnProperty(prefix = "axuu.file.download", name = "enabled", havingValue = "true",
                 matchIfMissing = true)
         public DownloadController downloadController(DownloadManager downloadManager, FileService fileService) {
             return new DownloadController(downloadManager, fileService);
@@ -144,7 +144,7 @@ public class FerryAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        @ConditionalOnProperty(prefix = "axuu.ferry.ingest", name = "enabled", havingValue = "true",
+        @ConditionalOnProperty(prefix = "axuu.file.ingest", name = "enabled", havingValue = "true",
                 matchIfMissing = true)
         public IngestController ingestController(IngestService ingestService) {
             return new IngestController(ingestService);
@@ -154,14 +154,14 @@ public class FerryAutoConfiguration {
     /**
      * 周期清理器。间隔取会话 TTL 的一半，保证过期会话最多滞留一个周期就被回收
      */
-    public static final class FerryMaintenance implements AutoCloseable {
+    public static final class FileMaintenance implements AutoCloseable {
 
         private final ScheduledExecutorService scheduler;
 
-        FerryMaintenance(FerryProperties properties, IngestService ingestService, FileService fileService) {
+        FileMaintenance(FileProperties properties, IngestService ingestService, FileService fileService) {
             long period = Math.max(60_000L, properties.getIngest().getSessionTtl() / 2);
             this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "ferry-maintenance");
+                Thread t = new Thread(r, "file-maintenance");
                 t.setDaemon(true);
                 return t;
             });

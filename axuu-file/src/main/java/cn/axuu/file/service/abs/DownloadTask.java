@@ -1,7 +1,7 @@
 package cn.axuu.file.service.abs;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.model.FileMeta;
 import cn.axuu.file.service.FileService;
 import cn.axuu.file.service.PartSink;
@@ -72,7 +72,7 @@ public abstract class DownloadTask implements Runnable {
     protected final String originFilePath;
     protected final String filename;
     protected final int threadCount;
-    protected final FerryProperties.Download config;
+    protected final FileProperties.Download config;
     protected final FileService fileService;
 
     /**
@@ -117,7 +117,7 @@ public abstract class DownloadTask implements Runnable {
     private volatile FileMeta published;
 
     protected DownloadTask(String id, String originFilePath, String filename, int threadCount,
-                           FerryProperties.Download config, FileService fileService) {
+                           FileProperties.Download config, FileService fileService) {
         this.id = id;
         this.originFilePath = originFilePath;
         this.filename = FileNames.sanitize(filename);

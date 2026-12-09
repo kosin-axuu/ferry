@@ -51,7 +51,7 @@ preHandle   FeatureSearchHandlerInterceptor      读取请求体，multipart 走
 
 ## 测试说明
 
-`AxuuDatabaseSearchApplicationTests` 是 `@SpringBootTest contextLoads`，但 `MybatisConfig` 强依赖 `List<SqlSessionFactory>`，而 `application.yml` 没有配 `spring.datasource`——**没有真库时应用上下文必然起不来**。这不是迁移引入的（原先 `mvn test` 同样失败），所以 `build.gradle` 默认把它排除，并允许排除后本模块没有可跑用例：
+`AxuuDataSearchApplicationTests` 是 `@SpringBootTest contextLoads`，但 `MybatisConfig` 强依赖 `List<SqlSessionFactory>`，而 `application.yml` 没有配 `spring.datasource`——**没有真库时应用上下文必然起不来**。这不是迁移引入的（原先 `mvn test` 同样失败），所以 `build.gradle` 默认把它排除，并允许排除后本模块没有可跑用例：
 
 ```bash
 gradlew.bat :axuu-datasearch:test -PdbTests   # 配好数据源后连真库回归

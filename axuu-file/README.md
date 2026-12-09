@@ -10,7 +10,7 @@
 - [配置项](#配置项)
 - [服务端下载](#服务端下载)
 - [秒传与分片上传](#秒传与分片上传)
-- [用 FerryClient 调用远端](#用-ferryclient-调用远端)
+- [用 FileClient 调用远端](#用-fileclient-调用远端)
 - [取回文件（Range 支持）](#取回文件range-支持)
 - [扩展点](#扩展点)
 - [构建与验证](#构建与验证)
@@ -67,7 +67,7 @@ dependencies {
 不需要额外的账本文件，进程崩溃、机器重启、网络中断都不影响判断（磁盘状态本身就是事实）。
 同一套原语也天然对应对象存储的 multipart upload。
 
-仓库目录布局（`axuu.ferry.ingest.base-dir`）：
+仓库目录布局（`axuu.file.ingest.base-dir`）：
 
 ```
 base-dir/
@@ -83,11 +83,11 @@ base-dir/
 
 ## 配置项
 
-前缀 `axuu.ferry`，全部有合理默认值，不写也能跑。
+前缀 `axuu.file`，全部有合理默认值，不写也能跑。
 
 ```yaml
 axuu:
-  ferry:
+  file:
     enabled: true                 # 总开关，false 时自动装配全部失效
     download:
       enabled: true               # false 时不注册下载接口
@@ -101,7 +101,7 @@ axuu:
       max-tracked-tasks: 512      # 内存任务表上限，超出淘汰最早结束的
     ingest:
       enabled: true               # false 时不注册上传接口
-      base-dir: ./ferry-store # 文件仓库根目录
+      base-dir: ./file-store # 文件仓库根目录
       digest-algorithm: MD5       # 秒传摘要算法，可换 SHA-256
       default-chunk-size: 4194304 # 服务端建议的分片大小
       max-chunk-count: 10000      # 分片数上限，防止超细切片
@@ -110,8 +110,8 @@ axuu:
       session-ttl: 7200000        # 上传会话存活时长，过期自动回收
       overwrite-same-name: false  # 同名文件是覆盖还是另起序号
     client:
-      enabled: false              # 打开才注册 FerryClient
-      base-url: http://127.0.0.1:9080  # 远端 ferry 服务地址
+      enabled: false              # 打开才注册 FileClient
+      base-url: http://127.0.0.1:9080  # 远端 axuu-file 服务地址
       api-path: /api/file         # 接口根路径，网关加了前缀时改这里
       chunk-size: 4194304
       parallelism: 4              # 分片并发上传线程数
@@ -148,7 +148,7 @@ t.getProgress();                  // 0~100
 t.getProgressInfo();              // 含速度、预估剩余、已完成分片序号
 ```
 
-HTTP 接口（`axuu.ferry.download.enabled=true` 时注册）：
+HTTP 接口（`axuu.file.download.enabled=true` 时注册）：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -207,13 +207,13 @@ curl -X POST "http://localhost:8080/api/file/upload/abc123/chunk?index=0" -F "ch
 curl -X POST "http://localhost:8080/api/file/upload/abc123/complete"
 ```
 
-## 用 FerryClient 调用远端
+## 用 FileClient 调用远端
 
 上面这套流程已经封装好了，业务侧一行：
 
 ```yaml
 axuu:
-  ferry:
+  file:
     client:
       enabled: true
       base-url: http://192.168.100.101:8080
@@ -221,19 +221,19 @@ axuu:
 
 ```java
 @Autowired
-private FerryClient ferryClient;
+private FileClient fileClient;
 
 // 算摘要 -> 秒传探测 -> 并发只补缺失分片 -> 合并，全在里面
-FileMeta meta = ferryClient.upload(Path.of("D:/videos/movie.mp4"));
+FileMeta meta = fileClient.upload(Path.of("D:/videos/movie.mp4"));
 
 // 想要进度回调
-FileMeta m2 = ferryClient.upload(Path.of("D:/videos/movie.mp4"), percent -> System.out.println(percent + "%"));
+FileMeta m2 = fileClient.upload(Path.of("D:/videos/movie.mp4"), percent -> System.out.println(percent + "%"));
 
 // 只问一次「服务端有了吗」
-Optional<FileMeta> hit = ferryClient.findByDigest(Path.of("D:/videos/movie.mp4"));
+Optional<FileMeta> hit = fileClient.findByDigest(Path.of("D:/videos/movie.mp4"));
 
 // 小文件直传，跳过切片
-ferryClient.uploadSingle(Path.of("D:/notes.txt"));
+fileClient.uploadSingle(Path.of("D:/notes.txt"));
 ```
 
 上传中途失败会自动 `abort` 清理服务端会话；如果是进程被杀，
@@ -319,7 +319,7 @@ gradlew.bat :axuu-file:publishToMavenLocal
 | 任务 | 环境 | 覆盖 |
 | --- | --- | --- |
 | `:axuu-file:verifyCore` | 真 HTTP 服务器 + 真磁盘 | 分片下载、进程重启后断点续传且字节完全一致、秒传、分片上传写坏一片后续传、摘要造假被拒、整文件直传、监听器回调 |
-| `:axuu-file:verifyWeb` | 嵌入式 Tomcat + 真 DispatcherServlet + 真 multipart | 自动装配是否真注册了 controller、配置绑定、FerryClient 与 REST 契约互通、Range 与 416、中文文件名、缺 base-url 时启动即失败 |
+| `:axuu-file:verifyWeb` | 嵌入式 Tomcat + 真 DispatcherServlet + 真 multipart | 自动装配是否真注册了 controller、配置绑定、FileClient 与 REST 契约互通、Range 与 416、中文文件名、缺 base-url 时启动即失败 |
 
 中断模拟是**按分片起始偏移掐断连接**，确保测的是真续传：重启后请求的分片数确实少于一次完整下载。
 
@@ -386,9 +386,9 @@ service/    abs/DownloadTask（模板方法）
             IngestService（秒传 + 会话编排）
             DownloadManager（任务注册表 + 线程池 + 路由）
 factory/    DownloadTaskFactory + Local/Web 两个实现   按 supports() 选实现
-client/     FerryClient                          HTTP 侧调用同一套 REST
+client/     FileClient                          HTTP 侧调用同一套 REST
 web/        IngestController、DownloadController  只做参数转换，不含业务
-config/     FerryProperties、FerryAutoConfiguration
+config/     FileProperties、FileAutoConfiguration
 ```
 
 依赖方向严格单向，`service` 不认识 `web`，`support` 不认识任何人。
@@ -418,20 +418,20 @@ PENDING ──▶ RUNNING ──▶ COMPLETED
 
 ```java
 @Configuration(proxyBeanMethods = false)
-class FerryAutoConfiguration {
+class FileAutoConfiguration {
     @Bean FileService / IngestService / DownloadManager ...   // 无条件，纯后台也能用
     @ConditionalOnWebApplication @ConditionalOnClass(DispatcherServlet)
     static class WebControllers { IngestController; DownloadController }   // 只在 Web 环境注册
-    @ConditionalOnProperty axuu.ferry.client.enabled=true
-    FerryClient ferryClient(...)                              // 显式打开才有
+    @ConditionalOnProperty axuu.file.client.enabled=true
+    FileClient fileClient(...)                              // 显式打开才有
 }
 ```
 
 判据是"谁可能不需要我"：一个只做服务端下载编排的批处理应用，不该被迫起 Web 容器；
-一个只想用 `FerryClient` 调远端的客户端应用，不该被迫在本地建 `ferry-store`。
+一个只想用 `FileClient` 调远端的客户端应用，不该被迫在本地建 `file-store`。
 `proxyBeanMethods = false` 是因为这些 bean 之间没有互相调用，省掉 CGLIB 代理开销。
 
-`FerryClient` 用 `@ConditionalOnProperty` 而默认 false，是刻意的设计：**打开它就必须配 `base-url`，
+`FileClient` 用 `@ConditionalOnProperty` 而默认 false，是刻意的设计：**打开它就必须配 `base-url`，
 否则启动即失败**。宁可在启动日志里炸一条明确的，也不要在第一次调用时抛一个含糊的 NPE。
 ---
 
@@ -452,7 +452,7 @@ long size = chunkSize > 0 ? Math.min(chunkSize, ingest.getDefaultChunkSize())
 默认 4MB × 10000 = 约 40GB
 ```
 
-要传更大的文件，唯一办法是调服务端的 `axuu.ferry.ingest.default-chunk-size`，
+要传更大的文件，唯一办法是调服务端的 `axuu.file.ingest.default-chunk-size`，
 客户端传多都没用。超过就直接抛 `分片数过多: N > 10000，请增大 chunkSize`——
 **这句报错信息在这里是误导性的**，客户端根本"增大"不了，该改的是服务端配置。
 
@@ -468,7 +468,7 @@ long size = chunkSize > 0 ? Math.min(chunkSize, ingest.getDefaultChunkSize())
 | 风险 | 可被**刻意构造**碰撞 | 目前没有实际碰撞 |
 
 秒传的目的只是**去重**，不是**鉴权**，所以默认 MD5 换性能是划算的。算法由服务端
-`axuu.ferry.ingest.digest-algorithm` 定死并回传给客户端（`UploadSession.digestAlgorithm`），
+`axuu.file.ingest.digest-algorithm` 定死并回传给客户端（`UploadSession.digestAlgorithm`），
 客户端无权声明——否则攻击者挑个弱算法制造碰撞。
 
 真正需要防伪造的场景（比如把摘要当访问凭证），必须换 SHA-256，并且加下一节说的分片级校验。

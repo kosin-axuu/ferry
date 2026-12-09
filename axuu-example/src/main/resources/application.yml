@@ -29,13 +29,13 @@ spring:
       enabled: false
 
 axuu:
-  ferry:
+  file:
     enabled: true
 
     # ---------- 秒传 + 分片上传 ----------
     ingest:
       enabled: true
-      base-dir: ./ferry-store
+      base-dir: ./file-store
       # 前端"摘要算法"下拉框必须选同一个值：complete 阶段服务端按这里的算法重算整文件摘要，
       # 和客户端 init 时报上来的 digest 比对，不一致就丢弃整个文件。
       digest-algorithm: MD5
@@ -50,7 +50,7 @@ axuu:
       # allowed-extensions: [mp4, zip, iso]
 
     # ---------- 客户端（宿主自己调自己，用于演示完整闭环） ----------
-    # 注意 axuu.ferry.client.enabled 默认是 false，不显式打开就不会装配 FerryClient；
+    # 注意 axuu.file.client.enabled 默认是 false，不显式打开就不会装配 FileClient；
     # 而一旦打开，base-url 是必填项，否则启动即失败（这是 starter 里的校验，故意 fail-fast）。
     client:
       enabled: true

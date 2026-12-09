@@ -50,7 +50,7 @@ public class IngestController {
     /**
      * 秒传检查兼上传初始化
      *
-     * @param digest    整文件摘要，算法与服务端 axuu.ferry.ingest.digest-algorithm 一致
+     * @param digest    整文件摘要，算法与服务端 axuu.file.ingest.digest-algorithm 一致
      * @param filename  文件名
      * @param size      文件字节数
      * @param chunkSize 期望分片大小，可不传由服务端决定

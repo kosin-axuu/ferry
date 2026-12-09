@@ -1,6 +1,6 @@
 // REST 客户端。所有路径都相对 base（默认 "/api"，开发期由 Vite dev proxy 转发到后端）。
 // 与后端契约一一对应：cn.axuu.file.web.IngestController / DownloadController。
-const LS_KEY = "ferry.api.base";
+const LS_KEY = "file.api.base";
 
 export function getBase() {
   return localStorage.getItem(LS_KEY) || "/api";

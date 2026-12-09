@@ -58,7 +58,7 @@ gradlew.bat :axuu-example:bootRun
 ```
 
 默认端口 **9080**（`axuu-example/src/main/resources/application.yml` 里改），文件落在
-`axuu-example/ferry-store/`。前端地址栏直接可访问的探测接口：
+`axuu-example/file-store/`。前端地址栏直接可访问的探测接口：
 
 ```
 GET http://127.0.0.1:9080/api/file/list
@@ -73,7 +73,7 @@ npm run dev
 ```
 
 前端请求同源 `/api`，由 Vite dev proxy 转发到后端，**开发期不用配 CORS**。
-后端不在 9080 就 `FERRY_BACKEND=http://127.0.0.1:9090 npm run dev`，或者在页面右上角直接改接口地址。
+后端不在 9080 就 `EXAMPLE_BACKEND=http://127.0.0.1:9090 npm run dev`，或者在页面右上角直接改接口地址。
 
 ### 发布到内网 Nexus
 
@@ -121,42 +121,35 @@ implementation libs.spring.boot.starter.web
 
 ---
 
-## 命名约定（以及一处尚未统一的地方）
+## 命名约定
 
-当前规则：**目录名 = Gradle 模块名 = Maven artifactId**，全部 `axuu-*`。
-
-```
-axuu-file  →  :axuu-file  →  cn.axuu:axuu-file
-```
-
-Java 包名不带模块前缀，直接用能力名：
+整仓库遵循一条规则：**目录名 = Gradle 模块名 = Maven artifactId**，都是 `axuu-*`；
+Java 包名去掉模块前缀，直接用能力名。
 
 ```
-cn.axuu.file        （axuu-file 模块）
-cn.axuu.example     （axuu-example 模块）
-cn.axuu.datasearch  （axuu-datasearch 模块）
+axuu-file  →  :axuu-file  →  cn.axuu:axuu-file  →  包 cn.axuu.file
 ```
 
-**还没统一的**：类名与配置前缀仍是历史名 `Ferry` / `axuu.ferry.*`——
+| 层面 | 统一后的取值 |
+| --- | --- |
+| 模块 / 坐标 | `axuu-file`、`axuu-example`、`axuu-datasearch` |
+| 包名 | `cn.axuu.file`、`cn.axuu.example`、`cn.axuu.datasearch` |
+| 主要类名 | `FileClient`、`FileProperties`、`FileAutoConfiguration`、`FileVerify`、`FileWebVerify` |
+| 配置前缀 | `axuu.file.*` |
+| 默认存储目录 | `./file-store` |
+| 入口类 / 测试类 | `AxuuExampleApplication` + `AxuuExampleApplicationTests`；`AxuuDataSearchApplication` + `AxuuDataSearchApplicationTests` |
+| 前端环境变量 | `EXAMPLE_BACKEND`（覆盖 dev proxy 目标） |
+| 前端 REST 封装 | `src/api/file.js` |
 
-| 项目 | 现值 | 若跟模块名走 |
-| --- | --- | --- |
-| 主要类名 | `FerryClient`、`FerryProperties`、`FerryAutoConfiguration` | `FileClient`、`FileProperties`… |
-| 配置前缀 | `axuu.ferry.*` | `axuu.file.*` |
-| 默认存储目录 | `./ferry-store` | `./file-store` |
+根项目名仍是 `ferry`（`rootProject.name` 与仓库目录名一致），它是聚合仓库的名字，不参与发布坐标。
 
-这是**已知且刻意保留**的状态，不是遗漏：配置前缀是对外契约，改它会波及调用方的 yml 和三份文档的示例，
-要挑一个还没人依赖它的时机做。
+注意两件事：
 
-另外**入口类命名目前是混用的**，值得顺手收一下：
-
-| 模块 | main 类 | 测试类 |
-| --- | --- | --- |
-| `axuu-example` | `AxuuExampleApplication` | `KosinExampleApplicationTests` ← 前缀不一致 |
-| `axuu-datasearch` | `AxuuDataSearchApplication` | `AxuuDatabaseSearchApplicationTests` ← 少/多一个 "base" |
-
-测试类不会被外部引用，改名零风险，建议统一成 `AxuuExampleApplicationTests`、`AxuuDataSearchApplicationTests`。
-`application.yml` 无关，但要确认 Gradle 里没有写死 main class 的地方。
+- **配置前缀是对外契约。** 从 `axuu.ferry.*` 换成 `axuu.file.*` 之后，任何还在写旧前缀的
+  `application.yml` 都会被 Spring **静默忽略**（不报错，直接退回默认值）。所以升级 starter 时
+  必须同步改调用方的配置，这件事没法兼容处理。
+- **YAML 的嵌套键和点号写法都要改。** 批量替换时只改 `axuu.ferry` 这种点号形式是不够的，
+  `axuu:` 下面缩进的 `ferry:` 键同样要换成 `file:`，否则前缀绑定不上。
 
 ---
 

@@ -1,6 +1,6 @@
 package cn.axuu.file.client;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.model.FileMeta;
 import cn.axuu.file.model.UploadSession;
 import cn.axuu.file.support.Digests;
@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntConsumer;
 
 /**
- * 远端 ferry 服务的调用端：把「算摘要 -&gt; 秒传探测 -&gt; 只补缺失分片 -&gt; 合并」整条流程
+ * 远端 axuu-file 服务的调用端：把「算摘要 -&gt; 秒传探测 -&gt; 只补缺失分片 -&gt; 合并」整条流程
  * 收进一个方法，业务侧一句 {@code client.upload(path)} 就完事。
  * <p>
  * 只用 JDK 自带的 {@code java.net.http.HttpClient} 加已有的 Jackson，不额外拖 OkHttp / feign。
@@ -44,9 +44,9 @@ import java.util.function.IntConsumer;
  *
  * @author kosin
  */
-public class FerryClient {
+public class FileClient {
 
-    private static final String BOUNDARY = "axuuFerryBoundary";
+    private static final String BOUNDARY = "axuuFileBoundary";
     private static final int MAX_ERROR_BODY = 8 * 1024;
     private static final int COPY_BUFFER = 64 * 1024;
 
@@ -60,9 +60,9 @@ public class FerryClient {
     private final String digestAlgorithm;
     private final String apiPath;
 
-    public FerryClient(FerryProperties.Client config, ObjectMapper objectMapper) {
+    public FileClient(FileProperties.Client config, ObjectMapper objectMapper) {
         if (config == null || config.getBaseUrl() == null || config.getBaseUrl().isBlank()) {
-            throw new IllegalArgumentException("axuu.ferry.client.base-url 不能为空");
+            throw new IllegalArgumentException("axuu.file.client.base-url 不能为空");
         }
         this.baseUrl = config.getBaseUrl().replaceAll("/+$", "");
         this.chunkSize = config.getChunkSize();
@@ -279,7 +279,7 @@ public class FerryClient {
         int total = Math.max(1, session.getTotalChunks());
         AtomicInteger done = new AtomicInteger(total - missing.size());
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(parallelism, missing.size()), r -> {
-            Thread t = new Thread(r, "ferry-upload");
+            Thread t = new Thread(r, "file-upload");
             t.setDaemon(true);
             return t;
         });

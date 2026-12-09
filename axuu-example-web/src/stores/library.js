@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import * as api from "../api/ferry.js";
+import * as api from "../api/file.js";
 
 // 仓库视图：已入库文件、进行中的上传会话、以及"给我服务器上一个本地路径，
 // 我把它纳入秒传索引而不复制数据"的 import 能力。

@@ -1,8 +1,8 @@
 package cn.axuu.file.verify;
 
-import cn.axuu.file.client.FerryClient;
-import cn.axuu.file.config.FerryAutoConfiguration;
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.client.FileClient;
+import cn.axuu.file.config.FileAutoConfiguration;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.model.FileMeta;
 import cn.axuu.file.model.UploadSession;
 import cn.axuu.file.service.DownloadManager;
@@ -46,13 +46,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 真容器端到端验证：嵌入式 Tomcat + 真 DispatcherServlet + 真 multipart，
- * 让 FerryClient 通过 HTTP 调用本 starter 自己注册的 REST 接口。
+ * 让 FileClient 通过 HTTP 调用本 starter 自己注册的 REST 接口。
  * 重点回归两件事：自动装配是否真的注册了 controller（最初的致命 bug），
  * 以及客户端与服务端的接口契约是否对得上。
  */
 @EnableWebMvc
-@Import(FerryAutoConfiguration.class)
-public class FerryWebVerify {
+@Import(FileAutoConfiguration.class)
+public class FileWebVerify {
 
     static final ObjectMapper OM = new ObjectMapper();
     static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -62,10 +62,10 @@ public class FerryWebVerify {
     static int srcPort;
     static HttpServer src;
     static Tomcat tomcat;
-    static FerryProperties.Client clientCfg;
+    static FileProperties.Client clientCfg;
 
     public static void main(String[] args) throws Exception {
-        Path base = Files.createTempDirectory("ferry-web");
+        Path base = Files.createTempDirectory("file-web");
         StringBuilder sb = new StringBuilder();
         String line = "axuu-file-web-verify-line-0123456789\n";
         while (sb.length() < 900 * 1024) {
@@ -75,25 +75,25 @@ public class FerryWebVerify {
         startSource();
 
         Map<String, Object> env = new HashMap<>();
-        env.put("axuu.ferry.ingest.base-dir", base.resolve("store").toString());
-        env.put("axuu.ferry.ingest.default-chunk-size", 64 * 1024);
-        env.put("axuu.ferry.download.thread-count", 3);
-        env.put("axuu.ferry.download.min-size-for-multi-thread", 64 * 1024);
-        env.put("axuu.ferry.client.enabled", true);
-        env.put("axuu.ferry.client.base-url", "http://127.0.0.1:1"); // 端口此时未知，仅证明该 Bean 能被装配
-        env.put("axuu.ferry.client.chunk-size", 64 * 1024);
+        env.put("axuu.file.ingest.base-dir", base.resolve("store").toString());
+        env.put("axuu.file.ingest.default-chunk-size", 64 * 1024);
+        env.put("axuu.file.download.thread-count", 3);
+        env.put("axuu.file.download.min-size-for-multi-thread", 64 * 1024);
+        env.put("axuu.file.client.enabled", true);
+        env.put("axuu.file.client.base-url", "http://127.0.0.1:1"); // 端口此时未知，仅证明该 Bean 能被装配
+        env.put("axuu.file.client.chunk-size", 64 * 1024);
 
         AnnotationConfigWebApplicationContext wac = new AnnotationConfigWebApplicationContext();
-        wac.register(FerryWebVerify.class);
+        wac.register(FileWebVerify.class);
         wac.getEnvironment().getPropertySources().addFirst(new MapPropertySource("verify", env));
         int port = boot(wac);
         String root = "http://127.0.0.1:" + port;
         System.out.println("web app on " + root);
 
         beans(wac);
-        FerryProperties props = wac.getBean(FerryProperties.class);
+        FileProperties props = wac.getBean(FileProperties.class);
         clientCfg = realClient(props, root);
-        FerryClient client = new FerryClient(clientCfg, OM);
+        FileClient client = new FileClient(clientCfg, OM);
         try {
             instantUpload(client, base);
             clientResumesUpload(client, base);
@@ -131,8 +131,8 @@ public class FerryWebVerify {
         check("IngestController bean present", nonNull(wac, IngestController.class));
         check("DownloadManager bean present", nonNull(wac, DownloadManager.class));
         check("IngestService bean present", nonNull(wac, IngestService.class));
-        check("FerryClient bean present when client enabled", nonNull(wac, FerryClient.class));
-        FerryProperties p = wac.getBean(FerryProperties.class);
+        check("FileClient bean present when client enabled", nonNull(wac, FileClient.class));
+        FileProperties p = wac.getBean(FileProperties.class);
         check("config properties bound from environment", p.getIngest().getDefaultChunkSize() == 64 * 1024
                 && p.getDownload().getThreadCount() == 3,
                 "chunk=" + p.getIngest().getDefaultChunkSize() + " threads=" + p.getDownload().getThreadCount());
@@ -140,8 +140,8 @@ public class FerryWebVerify {
 
     // ---------- 9. 客户端调用服务端：秒传 ----------
 
-    static void instantUpload(FerryClient client, Path base) throws Exception {
-        section("9. FerryClient 秒传（真 HTTP + 真 multipart）");
+    static void instantUpload(FileClient client, Path base) throws Exception {
+        section("9. FileClient 秒传（真 HTTP + 真 multipart）");
         Path file = base.resolve("hello.bin");
         Files.write(file, payload);
         Optional<FileMeta> before = client.findByDigest(file);
@@ -159,7 +159,7 @@ public class FerryWebVerify {
 
     // ---------- 10. 上传中断后重传：只补缺失分片 ----------
 
-    static void clientResumesUpload(FerryClient client, Path base) throws Exception {
+    static void clientResumesUpload(FileClient client, Path base) throws Exception {
         section("10. 分片上传断点续传（换客户端实例，等同重启）");
         Path file = base.resolve("resume.bin");
         byte[] data = new byte[300 * 1024];
@@ -175,7 +175,7 @@ public class FerryWebVerify {
             client.uploadChunk(s1.getUploadId(), i, slice(data, i, s1.getChunkSize(), data.length));
         }
         // 换一个客户端实例，模拟进程重启后继续
-        FerryClient reborn = new FerryClient(clientCfg, OM);
+        FileClient reborn = new FileClient(clientCfg, OM);
         UploadSession s2 = reborn.init(file, null);
         check("re-init reuses same uploadId", s2.getUploadId().equals(s1.getUploadId()),
                 s2.getUploadId() + " vs " + s1.getUploadId());
@@ -253,8 +253,8 @@ public class FerryWebVerify {
     static void refusesMissingBaseUrl(Path base) {
         section("13. client.enabled 但没配 base-url");
         Map<String, Object> env = new HashMap<>();
-        env.put("axuu.ferry.ingest.base-dir", base.resolve("badcfg").toString());
-        env.put("axuu.ferry.client.enabled", true);
+        env.put("axuu.file.ingest.base-dir", base.resolve("badcfg").toString());
+        env.put("axuu.file.client.enabled", true);
         // 用非 Web 容器：这里只关心属性校验会不会按时炸，不需要 MVC 基础设施
         AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext();
         ctx.register(BareConfig.class);
@@ -271,10 +271,10 @@ public class FerryWebVerify {
     }
 
     /**
-     * 只装配 ferry，不带 {@code @EnableWebMvc}，避开对 ServletContext 的依赖
+     * 只装配本 starter，不带 {@code @EnableWebMvc}，避开对 ServletContext 的依赖
      */
     @Configuration
-    @Import(FerryAutoConfiguration.class)
+    @Import(FileAutoConfiguration.class)
     static class BareConfig {
     }
 
@@ -282,7 +282,7 @@ public class FerryWebVerify {
 
     static int boot(AnnotationConfigWebApplicationContext wac) throws Exception {
         tomcat = new Tomcat();
-        Path tmp = Files.createTempDirectory("ferry-tomcat");
+        Path tmp = Files.createTempDirectory("file-tomcat");
         Files.createDirectories(tmp.resolve("webapps"));
         tomcat.setBaseDir(tmp.toString());
         tomcat.setPort(0);
@@ -327,8 +327,8 @@ public class FerryWebVerify {
         src.start();
     }
 
-    static FerryProperties.Client realClient(FerryProperties props, String root) {
-        FerryProperties.Client c = props.getClient();
+    static FileProperties.Client realClient(FileProperties props, String root) {
+        FileProperties.Client c = props.getClient();
         c.setBaseUrl(root);
         return c;
     }

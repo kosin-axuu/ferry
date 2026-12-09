@@ -1,6 +1,6 @@
 package cn.axuu.file.factory;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.service.FileService;
 import cn.axuu.file.service.LocalDownloadTask;
 import cn.axuu.file.support.FileNames;
@@ -19,10 +19,10 @@ import java.nio.file.Paths;
  */
 public class LocalDownloadTaskFactory implements DownloadTaskFactory<LocalDownloadTask> {
 
-    private final FerryProperties.Download config;
+    private final FileProperties.Download config;
     private final FileService fileService;
 
-    public LocalDownloadTaskFactory(FerryProperties properties, FileService fileService) {
+    public LocalDownloadTaskFactory(FileProperties properties, FileService fileService) {
         this.config = properties.getDownload();
         this.fileService = fileService;
     }

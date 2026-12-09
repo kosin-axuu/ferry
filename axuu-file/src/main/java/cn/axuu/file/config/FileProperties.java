@@ -3,17 +3,17 @@ package cn.axuu.file.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * ferry 全部可配置项，前缀 <code>axuu.ferry</code>。
+ * axuu-file 全部可配置项，前缀 <code>axuu.file</code>。
  *
  * <pre>
  * axuu:
- *   ferry:
+ *   file:
  *     enabled: true
  *     download:
  *       thread-count: 4
  *       max-retries: 3
  *     ingest:
- *       base-dir: ./ferry-store
+ *       base-dir: ./file-store
  *       default-chunk-size: 4MB
  *     client:
  *       base-url: http://127.0.0.1:9080
@@ -22,8 +22,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @author kosin
  */
-@ConfigurationProperties(prefix = "axuu.ferry")
-public class FerryProperties {
+@ConfigurationProperties(prefix = "axuu.file")
+public class FileProperties {
 
     /**
      * 总开关，false 时自动装配全部失效
@@ -192,7 +192,7 @@ public class FerryProperties {
         /**
          * 文件仓库根目录。相对路径基于应用工作目录
          */
-        private String baseDir = "./ferry-store";
+        private String baseDir = "./file-store";
 
         /**
          * 秒传使用的摘要算法，需与客户端算法一致
@@ -303,12 +303,12 @@ public class FerryProperties {
     }
 
     /**
-     * 客户端（当前应用作为调用方去访问远端 ferry 服务）配置
+     * 客户端（当前应用作为调用方去访问远端 axuu-file 服务）配置
      */
     public static class Client {
 
         /**
-         * 是否注册 FerryClient。留空 base-url 时即使开关为 true 也不会注册
+         * 是否注册 FileClient。留空 base-url 时即使开关为 true 也不会注册
          */
         private boolean enabled = false;
 
@@ -328,7 +328,7 @@ public class FerryProperties {
         private int parallelism = 4;
 
         /**
-         * 整文件摘要算法，必须与目标服务端的 axuu.ferry.ingest.digest-algorithm 一致，
+         * 整文件摘要算法，必须与目标服务端的 axuu.file.ingest.digest-algorithm 一致，
          * 否则秒传永远查不中
          */
         private String digestAlgorithm = "MD5";

@@ -4,7 +4,7 @@
 // axuu-file 是个 starter（库），它自己不运行——必须有一个带 main 方法的宿主把它带起来，
 // 这个模块就是那个宿主，专门给 axuu-example-web 前端控制台提供 /api/file/** 与 /api/download/**。
 //
-// 与 axuu-file 的关键差别：ferry 刻意不 apply spring-boot 插件（库不能打成 fat jar），
+// 与 axuu-file 的关键差别：它刻意不 apply spring-boot 插件（库不能打成 fat jar），
 // 这里必须 apply，因为要 bootJar 和 bootRun。
 //
 plugins {

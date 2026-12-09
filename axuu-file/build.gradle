@@ -25,7 +25,7 @@ dependencies {
     compileOnly libs.jakarta.servlet.api
     api libs.spring.boot.autoconfigure.pinned
     api libs.jackson.databind
-    // 编译期生成 spring-configuration-metadata.json，IDE 里才能提示 axuu.ferry.*。
+    // 编译期生成 spring-configuration-metadata.json，IDE 里才能提示 axuu.file.*。
     // 之前同一个坐标又 compileOnly 声明了一遍——代码里并没有引用 processor 的类，
     // 这份重复声明只会让 IDEA 报"duplicate dependency"，删掉。
     annotationProcessor libs.spring.boot.configuration.processor.pinned
@@ -57,7 +57,7 @@ tasks.register("compileVerify", JavaCompile) {
 tasks.register("verifyCore", JavaExec) {
     group = "verification"
     description = "真 HTTP + 真磁盘：分片下载、进程重启续传、秒传、分片续传、摘要复核、监听器回调"
-    mainClass = "cn.axuu.file.verify.FerryVerify"
+    mainClass = "cn.axuu.file.verify.FileVerify"
     classpath = files(tasks.named("compileVerify"), verifyClasspath)
     dependsOn "compileVerify"
 }
@@ -65,7 +65,7 @@ tasks.register("verifyCore", JavaExec) {
 tasks.register("verifyWeb", JavaExec) {
     group = "verification"
     description = "嵌入式 Tomcat：自动装配是否真注册 controller、客户端与 REST 契约是否互通"
-    mainClass = "cn.axuu.file.verify.FerryWebVerify"
+    mainClass = "cn.axuu.file.verify.FileWebVerify"
     classpath = files(tasks.named("compileVerify"), verifyClasspath)
     dependsOn "compileVerify"
 }

@@ -41,7 +41,7 @@ async function subtle(file, algo, onProgress, signal) {
   if (file.size > SUBTLE_LIMIT) {
     throw new Error(
       "浏览器无法流式计算 " + algo + "，超过 " + Math.floor(SUBTLE_LIMIT / 1024 / 1024) +
-      "MB 的文件请改用 MD5，或把后端 axuu.ferry.ingest.digest-algorithm 设为 MD5"
+      "MB 的文件请改用 MD5，或把后端 axuu.file.ingest.digest-algorithm 设为 MD5"
     );
   }
   if (onProgress) onProgress(5);

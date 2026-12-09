@@ -1,6 +1,6 @@
 package cn.axuu.file.service;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.model.FileMeta;
 import cn.axuu.file.model.UploadSession;
 import cn.axuu.file.support.Digests;
@@ -40,7 +40,7 @@ public class IngestService {
 
     private static final int COPY_BUFFER = 64 * 1024;
 
-    private final FerryProperties properties;
+    private final FileProperties properties;
     private final FileService fileService;
 
     /**
@@ -48,7 +48,7 @@ public class IngestService {
      */
     private final Map<String, Record> sessions = new ConcurrentHashMap<>();
 
-    public IngestService(FerryProperties properties, FileService fileService) {
+    public IngestService(FileProperties properties, FileService fileService) {
         this.properties = properties;
         this.fileService = fileService;
     }
@@ -71,7 +71,7 @@ public class IngestService {
         if (fileSize <= 0) {
             throw new IllegalArgumentException("fileSize 必须大于 0");
         }
-        FerryProperties.Ingest ingest = properties.getIngest();
+        FileProperties.Ingest ingest = properties.getIngest();
         if (ingest.getMaxFileSize() > 0 && fileSize > ingest.getMaxFileSize()) {
             throw new IllegalArgumentException("文件超过允许大小: " + fileSize + " > " + ingest.getMaxFileSize());
         }
@@ -234,7 +234,7 @@ public class IngestService {
     public FileMeta store(String filename, long size, InputStream in) throws IOException {
         String safeName = FileNames.sanitize(filename);
         validateExtension(safeName);
-        FerryProperties.Ingest ingest = properties.getIngest();
+        FileProperties.Ingest ingest = properties.getIngest();
         if (ingest.getMaxFileSize() > 0 && size > ingest.getMaxFileSize()) {
             throw new IllegalArgumentException("文件超过允许大小: " + size);
         }
@@ -287,7 +287,7 @@ public class IngestService {
         if (!Files.isRegularFile(source) || !Files.isReadable(source)) {
             throw new IOException("文件不存在或不可读: " + source);
         }
-        FerryProperties.Ingest ingest = properties.getIngest();
+        FileProperties.Ingest ingest = properties.getIngest();
         long size = Files.size(source);
         if (ingest.getMaxFileSize() > 0 && size > ingest.getMaxFileSize()) {
             throw new IllegalArgumentException("文件超过允许大小: " + size);

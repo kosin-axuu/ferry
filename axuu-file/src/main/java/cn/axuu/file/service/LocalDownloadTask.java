@@ -1,6 +1,6 @@
 package cn.axuu.file.service;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.service.abs.DownloadTask;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +37,7 @@ public class LocalDownloadTask extends DownloadTask {
     private final Path source;
 
     public LocalDownloadTask(String id, String originFilePath, String filename, int threadCount,
-                             FerryProperties.Download config, FileService fileService) {
+                             FileProperties.Download config, FileService fileService) {
         super(id, originFilePath, filename, threadCount, config, fileService);
         this.source = Path.of(originFilePath).toAbsolutePath().normalize();
     }

@@ -51,14 +51,14 @@ dependencies {
     testRuntimeOnly libs.junit.platform.launcher
 }
 
-// AxuuDatabaseSearchApplicationTests 是 @SpringBootTest contextLoads：
+// AxuuDataSearchApplicationTests 是 @SpringBootTest contextLoads：
 // application.yml 没配 spring.datasource，而 MybatisConfig 强依赖 List<SqlSessionFactory>，
 // 没有真库它必然起不来。这不是迁移引入的问题（原来 mvn test 同样红），
 // 所以默认跳过，需要连库回归时显式打开：.\gradlew test -PdbTests
 tasks.named("test") {
     if (!project.hasProperty("dbTests")) {
         filter {
-            excludeTestsMatching "cn.axuu.datasearch.AxuuDatabaseSearchApplicationTests"
+            excludeTestsMatching "cn.axuu.datasearch.AxuuDataSearchApplicationTests"
             // 排除后本模块没有任何可跑的用例，别让 "No tests found" 把构建判红
             failOnNoMatchingTests = false
         }

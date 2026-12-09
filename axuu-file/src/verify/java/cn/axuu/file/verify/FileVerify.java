@@ -1,6 +1,6 @@
 package cn.axuu.file.verify;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.factory.LocalDownloadTaskFactory;
 import cn.axuu.file.factory.WebDownloadTaskFactory;
 import cn.axuu.file.model.FileMeta;
@@ -29,10 +29,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * ferry 端到端验证：真 HTTP 服务器 + 真磁盘，覆盖分片下载、断点续传（含重启）、
+ * axuu-file 端到端验证：真 HTTP 服务器 + 真磁盘，覆盖分片下载、断点续传（含重启）、
  * 秒传、分片上传续传、摘要复核、整文件直传。
  */
-public class FerryVerify {
+public class FileVerify {
 
     static final ObjectMapper OM = new ObjectMapper();
     static final AtomicInteger RANGE_HITS = new AtomicInteger();
@@ -47,11 +47,11 @@ public class FerryVerify {
     static byte[] bigData;
     static int passed;
     static int failures;
-    static FerryProperties props;
+    static FileProperties props;
     static Path base;
 
     public static void main(String[] args) throws Exception {
-        base = Files.createTempDirectory("ferry-verify");
+        base = Files.createTempDirectory("file-verify");
         props = props(base);
         startServer();
 
@@ -254,8 +254,8 @@ public class FerryVerify {
 
     // ---------- helpers ----------
 
-    static FerryProperties props(Path root) {
-        FerryProperties p = new FerryProperties();
+    static FileProperties props(Path root) {
+        FileProperties p = new FileProperties();
         p.getIngest().setBaseDir(root.resolve("store").toString());
         p.getIngest().setDefaultChunkSize(256 * 1024);
         p.getIngest().setMaxFileSize(64L * 1024 * 1024);

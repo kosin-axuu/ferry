@@ -1,6 +1,6 @@
 package cn.axuu.file.service.impl;
 
-import cn.axuu.file.config.FerryProperties;
+import cn.axuu.file.config.FileProperties;
 import cn.axuu.file.model.FileMeta;
 import cn.axuu.file.service.FileService;
 import cn.axuu.file.service.PartSink;
@@ -78,7 +78,7 @@ public class LocalFileService implements FileService {
 
     private final ScheduledExecutorService flusher;
 
-    public LocalFileService(FerryProperties properties, ObjectMapper objectMapper) {
+    public LocalFileService(FileProperties properties, ObjectMapper objectMapper) {
         // 没有 MVC 环境时（纯后台任务）容器里可能没有 ObjectMapper，兜一个
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.digestAlgorithm = Digests.normalizeAlgorithm(properties.getIngest().getDigestAlgorithm());
@@ -89,7 +89,7 @@ public class LocalFileService implements FileService {
         prepareDirectories();
         loadRegistry();
         this.flusher = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "ferry-registry-flush");
+            Thread t = new Thread(r, "file-registry-flush");
             t.setDaemon(true);
             return t;
         });
