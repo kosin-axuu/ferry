@@ -64,8 +64,8 @@ subprojects {
 tasks.register('verifyAll') {
     group = "verification"
     description = "执行各子模块的端到端验证"
-    dependsOn ':kosin-ferry:verify'
-    dependsOn ":kosin-example:build"
+    dependsOn ':axuu-file:verify'
+    dependsOn ":axuu-example:build"
 }
 
 

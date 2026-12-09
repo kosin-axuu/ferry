@@ -1,7 +1,7 @@
-# kosin-example（磁盘目录 axuu-example）
+# axuu-example（磁盘目录 axuu-example）
 
-`kosin-ferry` 是一个 starter（库），它自己不运行 —— 这个模块就是把它带起来的**宿主 Spring Boot 应用**，
-专门给 `axuu-ferry-web` 前端控制台提供 `/api/file/**` 与 `/api/download/**`。
+`axuu-file` 是一个 starter（库），它自己不运行 —— 这个模块就是把它带起来的**宿主 Spring Boot 应用**，
+专门给 `axuu-example-web` 前端控制台提供 `/api/file/**` 与 `/api/download/**`。
 
 它不含任何业务代码：所有接口都来自 starter 的自动装配。所以这个工程本身就是一个证明——
 **加依赖 + 写配置即可，不用写一行胶水**。
@@ -10,7 +10,7 @@
 
 ```bash
 # 仓库根目录
-gradlew.bat :kosin-example:bootRun
+gradlew.bat :axuu-example:bootRun
 ```
 
 在 IDEA 里直接跑 `KosinExampleApplication` 的 main 方法也一样。默认端口 **9080**。
@@ -20,12 +20,12 @@ gradlew.bat :kosin-example:bootRun
 ```groovy
 dependencies {
     implementation platform(libs.spring.boot.bom)   // 版本统一由 gradle/libs.versions.toml 决定
-    implementation project(':kosin-ferry')          // 引兄弟模块，不引本地仓库坐标
+    implementation project(':axuu-file')          // 引兄弟模块，不引本地仓库坐标
     implementation libs.spring.boot.starter.web     // starter 里的 web 是 compileOnly，宿主必须自带
 }
 ```
 
-用 `project(':kosin-ferry')` 而不是 `cn.axuu:kosin-ferry:0.0.1-SNAPSHOT`，是为了让宿主永远跟着当前源码走，
+用 `project(':axuu-file')` 而不是 `cn.axuu:axuu-file:0.0.1-SNAPSHOT`，是为了让宿主永远跟着当前源码走，
 避免"改了 starter 忘了重发、宿主还在用旧 jar"。对外部工程则照常引坐标即可。
 
 ## 两个必须知道的配置坑
@@ -87,13 +87,13 @@ POST /api/download/start（本机路径）-> 自动路由到本地任务，compl
 `settings.gradle` 里已经确立了"目录 `axuu-*` / 模块 `kosin-*`"的解耦写法，照抄一对即可：
 
 ```groovy
-include "kosin-example"
-project(":kosin-example").projectDir = file("axuu-example")
+include "axuu-example"
+project(":axuu-example").projectDir = file("axuu-example")
 ```
 
-要引入 `kosin-datasearch`，注意它是**一个自带 `@SpringBootApplication` 的完整应用**，
+要引入 `axuu-datasearch`，注意它是**一个自带 `@SpringBootApplication` 的完整应用**，
 不是库。把它作为依赖塞进宿主之前，得先解决两件事：它的 `MybatisConfig` 强依赖
 `List<SqlSessionFactory>`（也就是必须有真实数据源配置），以及它的自动装配类会和本宿主的
 组件扫描范围冲突。所以目前 `build.gradle` 里没有引它——**这是有意的，不是漏了**。
-真要复用它的搜索能力，正确做法是先把那部分代码抽成独立的库模块（比如 `kosin-datasearch-core`），
+真要复用它的搜索能力，正确做法是先把那部分代码抽成独立的库模块（比如 `axuu-datasearch-core`），
 再由宿主同时引两个 starter。

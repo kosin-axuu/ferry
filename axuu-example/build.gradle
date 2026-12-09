@@ -1,10 +1,10 @@
 //
-// kosin-example（磁盘目录 axuu-example）：示例宿主应用。
+// axuu-example（磁盘目录 axuu-example）：示例宿主应用。
 //
-// kosin-ferry 是个 starter（库），它自己不运行——必须有一个带 main 方法的宿主把它带起来，
-// 这个模块就是那个宿主，专门给 axuu-ferry-web 前端控制台提供 /api/file/** 与 /api/download/**。
+// axuu-file 是个 starter（库），它自己不运行——必须有一个带 main 方法的宿主把它带起来，
+// 这个模块就是那个宿主，专门给 axuu-example-web 前端控制台提供 /api/file/** 与 /api/download/**。
 //
-// 与 kosin-ferry 的关键差别：ferry 刻意不 apply spring-boot 插件（库不能打成 fat jar），
+// 与 axuu-file 的关键差别：ferry 刻意不 apply spring-boot 插件（库不能打成 fat jar），
 // 这里必须 apply，因为要 bootJar 和 bootRun。
 //
 plugins {
@@ -12,7 +12,7 @@ plugins {
     id 'maven-publish'
 }
 
-description = '示例宿主应用：装配 kosin-ferry 提供文件传输接口'
+description = '示例宿主应用：装配 axuu-file 提供文件传输接口'
 
 java {
     withSourcesJar()
@@ -22,10 +22,10 @@ dependencies {
     // BOM 由 libs.versions.toml 里的 springBoot 决定，全仓同一个版本
     implementation platform(libs.spring.boot.bom)
 
-    // 引本仓库的兄弟模块，而不是 cn.axuu:kosin-ferry:0.0.1-SNAPSHOT：
+    // 引本仓库的兄弟模块，而不是 cn.axuu:axuu-file:0.0.1-SNAPSHOT：
     // project 依赖永远跟着当前源码，不用先 publishToMavenLocal，也不会出现
     // "改了 starter 忘了重发、宿主还在用旧 jar" 这种最难查的问题。
-    implementation project(':kosin-ferry')
+    implementation project(':axuu-file')
 
     // starter 里的 spring-boot-starter-web 是 compileOnly（provided），
     // 宿主必须自己带上，否则 /api/file/** 那些 controller 根本不会注册。
@@ -41,8 +41,8 @@ publishing {
         maven(MavenPublication) {
             from components.java
             pom {
-                name = 'kosin-example'
-                description = '示例宿主应用：装配 kosin-ferry 提供文件传输接口'
+                name = 'axuu-example'
+                description = '示例宿主应用：装配 axuu-file 提供文件传输接口'
             }
         }
     }

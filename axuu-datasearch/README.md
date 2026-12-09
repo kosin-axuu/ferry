@@ -1,4 +1,4 @@
-# kosin-datasearch
+# axuu-datasearch
 
 基于 MyBatis 拦截器的「高级搜索」：查询方法上标一个注解，框架就把前端传来的结构化筛选条件（字段、操作符、值）翻译成 SQL 片段并改写原始查询，业务层不必为每个列表页手写 where 拼接。
 
@@ -7,17 +7,17 @@
 本模块属于 Gradle（Groovy DSL）多模块仓库 `axuu`，命令统一在仓库根目录执行：
 
 ```bash
-gradlew.bat :kosin-datasearch:build            # 编译 + 测试 + 打包
-gradlew.bat :kosin-datasearch:bootRun          # 本地启动
-gradlew.bat :kosin-datasearch:test -PdbTests   # 连真库跑 contextLoads
+gradlew.bat :axuu-datasearch:build            # 编译 + 测试 + 打包
+gradlew.bat :axuu-datasearch:bootRun          # 本地启动
+gradlew.bat :axuu-datasearch:test -PdbTests   # 连真库跑 contextLoads
 ```
 
 产物：
 
 | 文件 | 说明 |
 | --- | --- |
-| `kosin-datasearch-<ver>.jar` | 可执行 bootJar，`java -jar` 直接跑 |
-| `kosin-datasearch-<ver>-plain.jar` | 普通 jar，供其他工程依赖 |
+| `axuu-datasearch-<ver>.jar` | 可执行 bootJar，`java -jar` 直接跑 |
+| `axuu-datasearch-<ver>-plain.jar` | 普通 jar，供其他工程依赖 |
 | `-sources.jar` / `-javadoc.jar` | 源码与文档附件，随发布上传 |
 
 ## 工作原理
@@ -54,7 +54,7 @@ preHandle   FeatureSearchHandlerInterceptor      读取请求体，multipart 走
 `AxuuDatabaseSearchApplicationTests` 是 `@SpringBootTest contextLoads`，但 `MybatisConfig` 强依赖 `List<SqlSessionFactory>`，而 `application.yml` 没有配 `spring.datasource`——**没有真库时应用上下文必然起不来**。这不是迁移引入的（原先 `mvn test` 同样失败），所以 `build.gradle` 默认把它排除，并允许排除后本模块没有可跑用例：
 
 ```bash
-gradlew.bat :kosin-datasearch:test -PdbTests   # 配好数据源后连真库回归
+gradlew.bat :axuu-datasearch:test -PdbTests   # 配好数据源后连真库回归
 ```
 
 ## 依赖版本说明
@@ -71,4 +71,4 @@ gradlew.bat :kosin-datasearch:test -PdbTests   # 配好数据源后连真库回�
 
 ## 迁移附带的修正
 
-原 `pom.xml` 把本模块的 parent 写成 `cn.axuu.kosin:axuu-parent`，而仓库根 POM 的坐标是 `cn.axuu:axuu-parent`，本地仓库也不存在前者的构件——也就是说迁移前这个模块的 Maven 构建解析不到父 POM（`Non-resolvable parent POM`）。切到 Gradle 后公共约定由根 `build.gradle` 的 `subprojects` 块承担，该问题一并消除。
+原 `pom.xml` 把本模块的 parent 写成 `cn.axuu:axuu-parent`，而仓库根 POM 的坐标是 `cn.axuu:axuu-parent`，本地仓库也不存在前者的构件——也就是说迁移前这个模块的 Maven 构建解析不到父 POM（`Non-resolvable parent POM`）。切到 Gradle 后公共约定由根 `build.gradle` 的 `subprojects` 块承担，该问题一并消除。

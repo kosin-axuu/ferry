@@ -1,0 +1,15 @@
+package cn.axuu.datasearch.dao;
+
+import cn.axuu.datasearch.annotation.RequireComplex;
+import org.apache.ibatis.annotations.Mapper;
+
+import java.util.List;
+import java.util.Map;
+
+@Mapper
+public interface FeatureSearchDao {
+
+    @RequireComplex(position = "where")
+    List<Map> search(Integer userStatus);
+
+}

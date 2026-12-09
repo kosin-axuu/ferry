@@ -3,13 +3,13 @@ server:
 
 spring:
   application:
-    name: kosin-example
+    name: axuu-example
 
   servlet:
     multipart:
       # ------------------------------------------------------------------
       # 这个值必须 >= 上传时的"单个分片大小"，否则第一个分片就会被容器拒掉。
-      # Spring Boot 默认只有 1MB，而 kosin-ferry 的分片默认是 8MB —— 不改这里，
+      # Spring Boot 默认只有 1MB，而 axuu-file 的分片默认是 8MB —— 不改这里，
       # 前端上传会拿到一个看不出原因的 500（SizeLimitExceededException）。
       #
       # 怎么算才"合适"：前端会把分片上限限制在 max-chunk-count(10000) 片以内，
@@ -76,4 +76,4 @@ axuu:
 
 logging:
   level:
-    cn.axuu.ferry: INFO
+    cn.axuu.file: INFO

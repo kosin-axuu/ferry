@@ -1,5 +1,5 @@
 //
-// kosin-datasearch（磁盘目录 axuu-datasearch）：可执行 Web 应用（有 main 方法），产物是 bootJar。
+// axuu-datasearch（磁盘目录 axuu-datasearch）：可执行 Web 应用（有 main 方法），产物是 bootJar。
 // 插件版本在根 build.gradle 统一声明，这里只 apply。
 //
 // 依赖全部显式写版本，与原 pom.xml 一致，刻意不用 io.spring.dependency-management：
@@ -58,7 +58,7 @@ dependencies {
 tasks.named("test") {
     if (!project.hasProperty("dbTests")) {
         filter {
-            excludeTestsMatching "cn.axuu.dbsearch.AxuuDatabaseSearchApplicationTests"
+            excludeTestsMatching "cn.axuu.datasearch.AxuuDatabaseSearchApplicationTests"
             // 排除后本模块没有任何可跑的用例，别让 "No tests found" 把构建判红
             failOnNoMatchingTests = false
         }
@@ -71,7 +71,7 @@ publishing {
         maven(MavenPublication) {
             from components.java
             pom {
-                name = 'kosin-datasearch'
+                name = 'axuu-datasearch'
                 description = '数据库高级搜索'
             }
         }

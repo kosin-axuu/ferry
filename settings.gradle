@@ -5,18 +5,12 @@ pluginManagement {
     }
 }
 
-rootProject.name = "axuu"
+rootProject.name = "ferry"
 
-// 模块名与目录名解耦：磁盘目录仍叫 axuu-*，而 Gradle 项目名（= Maven 的 artifactId）叫 kosin-*。
-// 只改 include 而不指定 projectDir 的话，Gradle 会去找并不存在的 kosin-ferry/ 目录，
-// 于是那个项目既没有 build.gradle 也没有任务，整个模块会被静默构建出来一个空壳。
-include "kosin-ferry"
-project(":kosin-ferry").projectDir = file("axuu-ferry")
-
-include "kosin-datasearch"
-project(":kosin-datasearch").projectDir = file("axuu-datasearch")
-
-// 示例宿主应用：引入 kosin-ferry，给 axuu-ferry-web 提供后端接口。
-// 以后要挂 kosin-datasearch 或其他 starter，照这个写法再加一对即可。
-include "kosin-example"
-project(":kosin-example").projectDir = file("axuu-example")
+// 模块名 = 目录名，一律 axuu-*，所以不需要 projectDir 解耦。
+// 留个提醒免得再踩：include 的名字就是 Gradle 项目名（= Maven artifactId），
+// 而它默认必须能在磁盘上找到同名目录；名字对不上时 Gradle 不报错，
+// 只是该项目没有 build.gradle、没有任务，被静默构建成一个空壳。
+include "axuu-file"
+include "axuu-datasearch"
+include "axuu-example"

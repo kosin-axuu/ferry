@@ -1,0 +1,21 @@
+{
+  "name": "axuu-example-web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "axuu-file 大文件分片上传 / 秒传 / 断点续传控制台",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "pinia": "^4.1.0",
+    "spark-md5": "^3.0.2",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.2"
+  }
+}

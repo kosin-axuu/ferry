@@ -1,0 +1,89 @@
+//
+// axuu-file（磁盘目录 axuu-file）：Spring Boot Starter（库）。
+// 刻意不 apply spring-boot 插件——它是被依赖的库，打成 bootJar 会让调用方拿到 fat jar。
+//
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+description = '文件下载、断点续传、秒传、分片上传'
+
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+// 版本一律取自 gradle/libs.versions.toml。
+// 注意这里用的是 -pinned 坐标（带 version.ref），不是 platform BOM：
+// 本模块是**对外发布的库**，把 BOM 导进 api/implementation 会让 POM 里多出 dependencyManagement，
+// 反过来影响调用方的版本解析。库就把版本写死在 POM 里，交给调用方去统一。
+dependencies {
+    // Web 能力 provided：非 Web 服务引用本 starter 不会被拖进 Tomcat
+    compileOnly libs.spring.boot.starter.web.pinned
+    compileOnly libs.jakarta.servlet.api
+    api libs.spring.boot.autoconfigure.pinned
+    api libs.jackson.databind
+    // 编译期生成 spring-configuration-metadata.json，IDE 里才能提示 axuu.ferry.*。
+    // 之前同一个坐标又 compileOnly 声明了一遍——代码里并没有引用 processor 的类，
+    // 这份重复声明只会让 IDEA 报"duplicate dependency"，删掉。
+    annotationProcessor libs.spring.boot.configuration.processor.pinned
+}
+
+// 验证脚本专用配置：只跑端到端冒烟，不进产物 jar，也不污染发布 POM。
+// 这里直接复用 main 的编译 classpath，不再手抄版本清单：上一版把 14 个 jar 逐个写死，
+// 升到 Spring Boot 4 / Spring Framework 7 时清单立刻烂掉（SF7 已删除 spring-jcl 构件，
+// 7.0.11 在 Central 上 404）。跟着 compileClasspath 走，以后换版本不用动这里。
+configurations {
+    verify {
+        canBeConsumed = false
+        canBeResolved = true
+        extendsFrom configurations.compileClasspath
+    }
+}
+
+def verifyClasspath = files(sourceSets.main.compileClasspath, sourceSets.main.output, configurations.verify)
+
+tasks.register("compileVerify", JavaCompile) {
+    group = "verification"
+    description = "编译端到端验证脚本"
+    source = fileTree("src/verify/java")
+    classpath = verifyClasspath
+    destinationDirectory = layout.buildDirectory.dir("classes/verify")
+    dependsOn tasks.named("classes")
+}
+
+tasks.register("verifyCore", JavaExec) {
+    group = "verification"
+    description = "真 HTTP + 真磁盘：分片下载、进程重启续传、秒传、分片续传、摘要复核、监听器回调"
+    mainClass = "cn.axuu.file.verify.FerryVerify"
+    classpath = files(tasks.named("compileVerify"), verifyClasspath)
+    dependsOn "compileVerify"
+}
+
+tasks.register("verifyWeb", JavaExec) {
+    group = "verification"
+    description = "嵌入式 Tomcat：自动装配是否真注册 controller、客户端与 REST 契约是否互通"
+    mainClass = "cn.axuu.file.verify.FerryWebVerify"
+    classpath = files(tasks.named("compileVerify"), verifyClasspath)
+    dependsOn "compileVerify"
+}
+
+tasks.register("verify") {
+    group = "verification"
+    description = "跑本模块全部端到端验证"
+    dependsOn "verifyCore", "verifyWeb"
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            pom {
+                name = 'axuu-file'
+                description = '文件下载、断点续传、秒传、分片上传 Spring Boot Starter'
+            }
+        }
+    }
+}
