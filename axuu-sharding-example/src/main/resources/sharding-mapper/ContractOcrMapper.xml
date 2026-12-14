@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.axuu.sharding.example.mapper.ContractOcrMapper">
+
+    <resultMap id="ContractOcrMap" type="cn.axuu.sharding.example.entity.ContractOcr">
+        <id property="id" column="id"/>
+        <result property="contractCode" column="contract_code"/>
+        <result property="name" column="name"/>
+        <result property="value" column="value"/>
+        <result property="fileId" column="file_id"/>
+        <result property="contractDate" column="contract_date"/>
+        <result property="createdTs" column="created_ts"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="cn.axuu.sharding.example.entity.ContractOcr" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO contract_ocr(contract_code, name, "value", file_id, contract_date, created_ts)
+        VALUES (#{contractCode}, #{name}, #{value}, #{fileId}, #{contractDate}, #{createdTs})
+    </insert>
+
+    <select id="selectByFileId" resultMap="ContractOcrMap">
+        SELECT id,
+            contract_code,
+            name,
+            "value",
+            file_id,
+            contract_date,
+            created_ts
+        FROM contract_ocr
+        WHERE file_id = #{fileId}
+        ORDER BY id ASC
+    </select>
+</mapper>

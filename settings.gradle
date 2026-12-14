@@ -13,4 +13,6 @@ rootProject.name = "ferry"
 // 只是该项目没有 build.gradle、没有任务，被静默构建成一个空壳。
 include "axuu-file"
 include "axuu-datasearch"
-include "axuu-example"
+include "axuu-file-example"
+include "axuu-sharding"
+include "axuu-sharding-example"

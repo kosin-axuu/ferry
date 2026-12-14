@@ -1,0 +1,3 @@
+cn.axuu.sharding.algorithm.Murmur3SlotDatabaseShardingAlgorithm
+cn.axuu.sharding.algorithm.Murmur3SlotTableShardingAlgorithm
+cn.axuu.sharding.algorithm.DirectHintShardingAlgorithm

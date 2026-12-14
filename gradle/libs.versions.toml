@@ -15,6 +15,14 @@ jakartaServlet = "6.1.0"
 # 整仓统一到 4，否则同一个构建里 Spring Boot Gradle 插件只能有一个版本，必然出现错配。
 mybatisStarter = "4.1.0"
 pagehelperStarter = "4.1.1"
+shardingSphere = "5.4.0"
+mybatis = "3.5.16"
+mybatisSpring = "4.0.0"
+jaxb2 = "2.3.0"
+snakeyaml = "2.2"
+hikari = "5.1.0"
+aspectj = "1.9.22"
+h2 = "2.2.224"
 hutool = "5.8.48"
 commonsLang3 = "3.22.0"
 commonsIo = "2.22.0"
@@ -23,13 +31,18 @@ commonsIo = "2.22.0"
 # --- Spring Boot 家族（版本由 BOM 统管，这里只声明坐标） ---
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }
+spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-boot-starter-aop = { module = "org.springframework.boot:spring-boot-starter-aop" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure" }
 spring-boot-configuration-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+postgresql = { module = "org.postgresql:postgresql" }
 
 # --- 需要显式版本 ---
 spring-boot-starter-web-pinned = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "springBoot" }
+spring-boot-starter-jdbc-pinned = { module = "org.springframework.boot:spring-boot-starter-jdbc", version.ref = "springBoot" }
+spring-boot-starter-aop-pinned = { module = "org.springframework.boot:spring-boot-starter-aop", version.ref = "springBoot" }
 spring-boot-autoconfigure-pinned = { module = "org.springframework.boot:spring-boot-autoconfigure", version.ref = "springBoot" }
 spring-boot-configuration-processor-pinned = { module = "org.springframework.boot:spring-boot-configuration-processor", version.ref = "springBoot" }
 spring-boot-starter-test-pinned = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "springBoot" }
@@ -37,6 +50,15 @@ jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", ver
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api", version.ref = "jakartaServlet" }
 mybatis-spring-boot-starter = { module = "org.mybatis.spring.boot:mybatis-spring-boot-starter", version.ref = "mybatisStarter" }
 pagehelper-spring-boot-starter = { module = "com.github.pagehelper:pagehelper-spring-boot-starter", version.ref = "pagehelperStarter" }
+shardingsphere-jdbc-core = { module = "org.apache.shardingsphere:shardingsphere-jdbc-core", version.ref = "shardingSphere" }
+mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
+mybatis-spring = { module = "org.mybatis:mybatis-spring", version.ref = "mybatisSpring" }
+jaxb-impl-legacy = { module = "com.sun.xml.bind:jaxb-impl", version.ref = "jaxb2" }
+jaxb-core-legacy = { module = "com.sun.xml.bind:jaxb-core", version.ref = "jaxb2" }
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+aspectjweaver = { module = "org.aspectj:aspectjweaver", version.ref = "aspectj" }
+h2 = { module = "com.h2database:h2", version.ref = "h2" }
 hutool-all = { module = "cn.hutool:hutool-all", version.ref = "hutool" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang3" }
 commons-io = { module = "commons-io:commons-io", version.ref = "commonsIo" }

@@ -1,0 +1,38 @@
+server:
+  port: ${SERVER_PORT:9090}
+
+spring:
+  application:
+    name: axuu-sharding-example
+
+axuu:
+  sharding:
+    enabled: true
+    sql-show: ${SHARDING_SQL_SHOW:true}
+    datasources:
+      ds_0:
+        jdbc-url: ${SHARD_DB0_URL:jdbc:postgresql://127.0.0.1:5432/complex_shard_0}
+        username: ${SHARD_DB0_USER:postgres}
+        password: ${SHARD_DB0_PASSWORD:postgres}
+        driver-class-name: ${SHARD_DB_DRIVER:org.postgresql.Driver}
+      ds_1:
+        jdbc-url: ${SHARD_DB1_URL:jdbc:postgresql://127.0.0.1:5432/complex_shard_1}
+        username: ${SHARD_DB1_USER:postgres}
+        password: ${SHARD_DB1_PASSWORD:postgres}
+        driver-class-name: ${SHARD_DB_DRIVER:org.postgresql.Driver}
+    mybatis:
+      mapper-locations:
+        - classpath*:sharding-mapper/*.xml
+      map-underscore-to-camel-case: true
+    tables:
+      contract_ocr:
+        sharding-column: file_id
+        db-prefix: ds_
+        db-count: 2
+        table-prefix: contract_ocr_
+        tables-per-db: 10
+        table-index-width: 2
+        key-generate-column: id
+        key-generator-type: SNOWFLAKE
+        key-generator-props:
+          worker-id: "1"

@@ -1,0 +1,68 @@
+//
+// axuu-sharding：基于 Apache ShardingSphere-JDBC 5.4.0 + 原生 MyBatis 的分库分表组件库。
+// 不强依赖 Spring Boot：核心算法与工厂类支持纯 Java / Spring 直接调用，同时提供可选的 Spring Boot 3.x / 4.x 自动装配。
+//
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+description = '基于 ShardingSphere-JDBC 5.4.0 与原生 MyBatis 的双数据源隔离分库分表组件'
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+configurations.matching { it.name.startsWith('test') }.configureEach {
+    // 测试期引入了 Spring Boot 4 BOM，需锁定 com.sun.xml.bind 为 2.3.0 以供 ShardingSphere 5.4.0 使用
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'com.sun.xml.bind'
+                && (details.requested.name == 'jaxb-impl' || details.requested.name == 'jaxb-core')) {
+            details.useVersion '2.3.0'
+        }
+    }
+}
+
+dependencies {
+    // 核心运行时依赖：ShardingSphere-JDBC 5.4.0 + 原生 MyBatis + JAXB 2.3 运行时
+    api(libs.shardingsphere.jdbc.core) {
+        exclude group: 'ch.qos.logback', module: 'logback-classic'
+        exclude group: 'org.yaml', module: 'snakeyaml'
+        exclude group: 'com.h2database', module: 'h2'
+    }
+    api libs.mybatis
+    runtimeOnly libs.jaxb.impl.legacy
+    runtimeOnly libs.jaxb.core.legacy
+
+    // 宿主可选依赖（compileOnly）：不绑死 Spring Boot 版本，兼容纯 Java、Spring Boot 3.x 与 Spring Boot 4.x
+    compileOnly libs.snakeyaml
+    compileOnly libs.mybatis.spring
+    compileOnly libs.spring.boot.autoconfigure.pinned
+    compileOnly libs.spring.boot.starter.jdbc.pinned
+    compileOnly libs.hikaricp
+    compileOnly libs.aspectjweaver
+    annotationProcessor libs.spring.boot.configuration.processor.pinned
+
+    // 离线单元测试与 H2 2库×10表端到端测试依赖
+    testImplementation platform(libs.spring.boot.bom)
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.starter.jdbc
+    testImplementation libs.mybatis.spring
+    testImplementation libs.hikaricp
+    testImplementation libs.aspectjweaver
+    testRuntimeOnly libs.h2
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            pom {
+                name = 'axuu-sharding'
+                description = project.description
+            }
+        }
+    }
+}

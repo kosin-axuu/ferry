@@ -1,0 +1,56 @@
+//
+// axuu-sharding-example：axuu-sharding 示例宿主应用（原 SpringBoot-Complex 演示模块迁入并升级至 Spring Boot 4 + ShardingSphere 5.4.0）。
+// 演示内容：
+//   1) 引入 project(':axuu-sharding')，通过配置 + @EnableShardingMyBatis 零侵入接入 2 库 × 10 表（contract_ocr_00..09）；
+//   2) 保留原合同 OCR 案例的三大自定义分片算法（复合键、单键哈希、年月交错分组范围分片）并升级至 ShardingSphere 5.4.0 API；
+//   3) 内置 H2 2 库 20 表端到端离线集成测试。
+//
+plugins {
+    id 'org.springframework.boot'
+    id 'maven-publish'
+}
+
+description = '示例宿主应用：装配 axuu-sharding 提供 ShardingSphere 5.4.0 分库分表 REST 演示'
+
+java {
+    withSourcesJar()
+}
+
+configurations.configureEach {
+    // ShardingSphere 5.4.0 需要 com.sun.xml.bind 2.3.0，防止 Boot 4 BOM 升级为 4.x
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'com.sun.xml.bind'
+                && (details.requested.name == 'jaxb-impl' || details.requested.name == 'jaxb-core')) {
+            details.useVersion '2.3.0'
+        }
+    }
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.bom)
+    testImplementation platform(libs.spring.boot.bom)
+
+    implementation project(':axuu-sharding')
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.mybatis.spring
+    implementation libs.commons.lang3
+    runtimeOnly libs.mysql.connector.j
+    runtimeOnly libs.postgresql
+
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.h2
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            pom {
+                name = 'axuu-sharding-example'
+                description = project.description
+            }
+        }
+    }
+}

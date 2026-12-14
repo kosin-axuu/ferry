@@ -334,7 +334,7 @@ gradlew.bat :axuu-file:publishToMavenLocal
 
 # 设计思路
 
-前面是"怎么用"，从这里开始是"为什么这么设计"。配套的客户端视角见 `../axuu-example-web`。
+前面是"怎么用"，从这里开始是"为什么这么设计"。配套的客户端视角见 `../axuu-file-example-web`。
 
 ## 三条不变量
 
@@ -456,7 +456,7 @@ long size = chunkSize > 0 ? Math.min(chunkSize, ingest.getDefaultChunkSize())
 客户端传多都没用。超过就直接抛 `分片数过多: N > 10000，请增大 chunkSize`——
 **这句报错信息在这里是误导性的**，客户端根本"增大"不了，该改的是服务端配置。
 
-这也是 `axuu-example-web` 里那处逻辑的由来：前端不能自作主张放大分片，只能在 `init` 后**采用服务端回传的
+这也是 `axuu-file-example-web` 里那处逻辑的由来：前端不能自作主张放大分片，只能在 `init` 后**采用服务端回传的
 `session.chunkSize`** 来切（`UploadSession.chunkSize` 是权威值）。
 
 ## 为什么默认 MD5 而不是 SHA-256
@@ -542,7 +542,7 @@ delay = retryBackoff × 2^min(6, attempt − 1)
 
 # 面试高频问答（后端向）
 
-客户端侧的问答（两次上传如何判同、断网、关浏览器）在 `../axuu-example-web`，这里只问服务端。
+客户端侧的问答（两次上传如何判同、断网、关浏览器）在 `../axuu-file-example-web`，这里只问服务端。
 
 ### Q1 秒传是怎么实现的？为什么说它有安全边界？
 
