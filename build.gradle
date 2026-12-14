@@ -43,7 +43,7 @@ subprojects {
     // Gradle 8 会自动补 junit-platform-launcher 并为此报 deprecation，Gradle 9 直接不再自动加载，
     // 所以要显式声明。但版本不能再在这里写死：它必须和模块实际用的 Spring Boot BOM 对齐
     // （BOM 管着 junit-platform 的版本，两边各钉一套迟早冲突）。
-    // 因此改为"各应用模块自己带 BOM + 无版本声明"，见 axuu-datasearch / axuu-file-example。
+    // 因此改为"各应用模块自己带 BOM + 无版本声明"，见 axuu-featuresearch / axuu-file-example。
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
@@ -70,6 +70,8 @@ tasks.register('verifyAll') {
     dependsOn ":axuu-file-example:build"
     dependsOn ':axuu-sharding:test'
     dependsOn ':axuu-sharding-example:test'
+    dependsOn ':axuu-featuresearch:test'
+    dependsOn ':axuu-featuresearch-example:test'
 }
 
 

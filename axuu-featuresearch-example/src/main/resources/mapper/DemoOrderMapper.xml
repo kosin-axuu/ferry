@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.axuu.featuresearch.example.mapper.DemoOrderMapper">
+
+    <select id="selectOrderList" resultType="cn.axuu.featuresearch.example.entity.DemoOrder">
+        SELECT
+            id,
+            order_no,
+            customer_name,
+            region,
+            category,
+            status,
+            total_amount,
+            quantity,
+            created_at,
+            remark
+        FROM demo_order
+        <where>
+            <if test="req != null and req.keyword != null and req.keyword != ''">
+                AND (order_no LIKE CONCAT('%', #{req.keyword}, '%')
+                     OR customer_name LIKE CONCAT('%', #{req.keyword}, '%'))
+            </if>
+            <if test="req != null and req.categories != null and req.categories.size() > 0">
+                AND category IN
+                <foreach collection="req.categories" item="cat" open="(" separator="," close=")">
+                    #{cat}
+                </foreach>
+            </if>
+        </where>
+        ORDER BY id ASC
+    </select>
+
+</mapper>

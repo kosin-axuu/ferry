@@ -1,0 +1,150 @@
+package cn.axuu.featuresearch.util;
+
+import cn.axuu.featuresearch.exception.InvalidFeatureSearchException;
+import cn.axuu.featuresearch.model.FeatureSearchNode;
+import cn.axuu.featuresearch.model.SqlBuildResult;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class FeatureSearchSqlBuilderTest {
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final FeatureSearchSqlBuilder builder = new FeatureSearchSqlBuilder();
+
+    @Test
+    void build_supportsDeeplyNestedRecursiveTreeAndAllOperators() throws Exception {
+        String json = """
+                [
+                  {
+                    "column": "status",
+                    "operator": "=",
+                    "inputValue1": ["PAID", "SHIPPED"],
+                    "associationCondition": "AND"
+                  },
+                  {
+                    "associationCondition": "OR",
+                    "data": [
+                      {
+                        "column": "totalAmount",
+                        "operator": "BETWEEN",
+                        "inputValue1": 100,
+                        "inputValue2": 500,
+                        "associationCondition": "AND"
+                      },
+                      {
+                        "data": [
+                          {
+                            "column": "customerName",
+                            "operator": "LIKE",
+                            "inputValue1": ["科技", "贸易"],
+                            "associationCondition": "AND"
+                          },
+                          {
+                            "column": "remark",
+                            "operator": "IS NOT NULL"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "column": "quantity",
+                    "operator": "IN",
+                    "inputValue1": [1, 2, 3]
+                  }
+                ]
+                """;
+        List<FeatureSearchNode> nodes = mapper.readValue(json, new TypeReference<>() {});
+        SqlBuildResult result = builder.build(nodes, "axuu_ds", Map.of());
+
+        assertThat(result.isEmpty()).isFalse();
+        assertThat(result.getWhereClause()).isEqualTo(
+                "(axuu_ds.status IN (?, ?)) AND " +
+                "((axuu_ds.total_amount BETWEEN ? AND ?) AND " +
+                "(((axuu_ds.customer_name LIKE ? OR axuu_ds.customer_name LIKE ?)) AND (axuu_ds.remark IS NOT NULL))) OR " +
+                "(axuu_ds.quantity IN (?, ?, ?))"
+        );
+        assertThat(result.getParams()).extracting(SqlBuildResult.BoundParam::value)
+                .containsExactly("PAID", "SHIPPED", 100, 500, "%科技%", "%贸易%", 1, 2, 3);
+    }
+
+    @Test
+    void build_skipsBlankGroupsAndProducesNoDanglingParens() throws Exception {
+        String json = """
+                [
+                  { "column": "status", "operator": "=", "inputValue1": "  ", "associationCondition": "AND" },
+                  { "data": [ { "column": "region", "operator": "=", "inputValue1": "" } ], "associationCondition": "OR" },
+                  { "column": "region", "operator": "=", "inputValue1": "华东" }
+                ]
+                """;
+        List<FeatureSearchNode> nodes = mapper.readValue(json, new TypeReference<>() {});
+        SqlBuildResult result = builder.build(nodes, "axuu_ds", Map.of());
+
+        assertThat(result.getWhereClause()).isEqualTo("(axuu_ds.region = ?)");
+        assertThat(result.getParams()).extracting(SqlBuildResult.BoundParam::value).containsExactly("华东");
+    }
+
+    @Test
+    void build_rejectsSqlInjectionPayloadsAndEnforcesWhitelist() {
+        FeatureSearchNode badColumn = new FeatureSearchNode();
+        badColumn.setColumn("status; DROP TABLE demo_order --");
+        badColumn.setOperator("=");
+        badColumn.setInputValue1("PAID");
+        assertThatThrownBy(() -> builder.build(List.of(badColumn), "axuu_ds", Map.of()))
+                .isInstanceOf(InvalidFeatureSearchException.class);
+
+        FeatureSearchNode badOp = new FeatureSearchNode();
+        badOp.setColumn("status");
+        badOp.setOperator("= 'PAID' OR 1=1 --");
+        badOp.setInputValue1("X");
+        assertThatThrownBy(() -> builder.build(List.of(badOp), "axuu_ds", Map.of()))
+                .isInstanceOf(InvalidFeatureSearchException.class);
+
+        FeatureSearchNode badConn1 = new FeatureSearchNode();
+        badConn1.setColumn("status");
+        badConn1.setOperator("=");
+        badConn1.setInputValue1("PAID");
+        badConn1.setAssociationCondition("AND 1=1 UNION SELECT * FROM users --");
+        FeatureSearchNode badConn2 = new FeatureSearchNode();
+        badConn2.setColumn("region");
+        badConn2.setOperator("=");
+        badConn2.setInputValue1("华东");
+        assertThatThrownBy(() -> builder.build(List.of(badConn1, badConn2), "axuu_ds", Map.of()))
+                .isInstanceOf(InvalidFeatureSearchException.class);
+
+        // 严格白名单校验
+        FeatureSearchNode unwhitelisted = new FeatureSearchNode();
+        unwhitelisted.setColumn("secretToken");
+        unwhitelisted.setOperator("=");
+        unwhitelisted.setInputValue1("abc");
+        assertThatThrownBy(() -> builder.build(List.of(unwhitelisted), "axuu_ds", Map.of("status", "status"), true))
+                .isInstanceOf(InvalidFeatureSearchException.class)
+                .hasMessageContaining("白名单");
+    }
+
+    @Test
+    void build_enforcesMaxDepthLimit() {
+        FeatureSearchSqlBuilder shallowBuilder = new FeatureSearchSqlBuilder(2, 10, false);
+        FeatureSearchNode leaf = new FeatureSearchNode();
+        leaf.setColumn("status");
+        leaf.setOperator("=");
+        leaf.setInputValue1("PAID");
+
+        FeatureSearchNode level2 = new FeatureSearchNode();
+        level2.setData(List.of(leaf));
+
+        FeatureSearchNode level1 = new FeatureSearchNode();
+        level1.setData(List.of(level2));
+
+        assertThatThrownBy(() -> shallowBuilder.build(List.of(level1), "axuu_ds", Map.of()))
+                .isInstanceOf(InvalidFeatureSearchException.class)
+                .hasMessageContaining("嵌套层级");
+    }
+}

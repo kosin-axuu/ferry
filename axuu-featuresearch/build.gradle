@@ -1,0 +1,51 @@
+//
+// axuu-featuresearch：基于 Servlet 请求缓存 + Spring MVC 拦截器 + MyBatis 拦截器的高级动态搜索组件库。
+// 作为可复用 starter 库发布（java-library，不产 bootJar），兼容 Spring Boot 3.x / 4.x 自动装配。
+//
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+description = '数据库高级动态搜索组件（递归 JSON 条件解析 + MyBatis 参数化 SQL 改写 + 三表元数据管理）'
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+dependencies {
+    // 核心运行时依赖（库模块不导入 BOM，避免污染调用方 POM 的 dependencyManagement）
+    api libs.mybatis
+    api libs.jackson.databind
+    implementation libs.commons.lang3
+
+    // 宿主 Web / Spring Boot / MyBatis 集成依赖（compileOnly，由宿主应用提供）
+    compileOnly libs.jakarta.servlet.api
+    compileOnly libs.mybatis.spring
+    compileOnly libs.spring.boot.starter.web.pinned
+    compileOnly libs.spring.boot.starter.jdbc.pinned
+    compileOnly libs.spring.boot.autoconfigure.pinned
+    annotationProcessor libs.spring.boot.configuration.processor.pinned
+
+    // 离线单元测试与 H2 + MyBatis + PageHelper 集成测试依赖
+    testImplementation platform(libs.spring.boot.bom)
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.starter.web
+    testImplementation libs.mybatis.spring.boot.starter
+    testImplementation libs.pagehelper.spring.boot.starter
+    testRuntimeOnly libs.h2
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            pom {
+                name = 'axuu-featuresearch'
+                description = project.description
+            }
+        }
+    }
+}

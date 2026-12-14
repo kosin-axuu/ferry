@@ -91,9 +91,9 @@ include "axuu-file-example"
 project(":axuu-file-example").projectDir = file("axuu-file-example")
 ```
 
-要引入 `axuu-datasearch`，注意它是**一个自带 `@SpringBootApplication` 的完整应用**，
+要引入 `axuu-featuresearch`，注意它是**一个自带 `@SpringBootApplication` 的完整应用**，
 不是库。把它作为依赖塞进宿主之前，得先解决两件事：它的 `MybatisConfig` 强依赖
 `List<SqlSessionFactory>`（也就是必须有真实数据源配置），以及它的自动装配类会和本宿主的
 组件扫描范围冲突。所以目前 `build.gradle` 里没有引它——**这是有意的，不是漏了**。
-真要复用它的搜索能力，正确做法是先把那部分代码抽成独立的库模块（比如 `axuu-datasearch-core`），
+真要复用它的搜索能力，正确做法是先把那部分代码抽成独立的库模块（比如 `axuu-featuresearch-core`），
 再由宿主同时引两个 starter。

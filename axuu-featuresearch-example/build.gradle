@@ -1,0 +1,46 @@
+//
+// axuu-featuresearch-example：axuu-featuresearch 示例宿主应用。
+// 演示内容：
+//   1) 引入 project(':axuu-featuresearch') 零配置自动装配请求缓存、MVC 拦截器、MyBatis 拦截器与三表元数据 API；
+//   2) 普通列表搜索（含 XML <foreach>）+ 无限递归 featureSearch JSON + PageHelper 分页无缝叠加；
+//   3) 演示 JSON / Form / Multipart 文件上传 / GET Query 多类型请求体缓存与安全透传；
+//   4) 默认内置 H2 内存库开箱即用，支持切换 MySQL，并提供完整 MockMvc 端到端离线测试。
+//
+plugins {
+    id 'org.springframework.boot'
+    id 'maven-publish'
+}
+
+description = '示例宿主应用：装配 axuu-featuresearch 提供高级动态搜索与三表元数据 REST 演示'
+
+java {
+    withSourcesJar()
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.bom)
+    testImplementation platform(libs.spring.boot.bom)
+
+    implementation project(':axuu-featuresearch')
+    implementation libs.spring.boot.starter.web
+    implementation libs.mybatis.spring.boot.starter
+    implementation libs.pagehelper.spring.boot.starter
+    implementation libs.jackson.databind
+    runtimeOnly libs.h2
+    runtimeOnly libs.mysql.connector.j
+
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            pom {
+                name = 'axuu-featuresearch-example'
+                description = project.description
+            }
+        }
+    }
+}

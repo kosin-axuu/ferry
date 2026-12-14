@@ -1,8 +1,9 @@
 # ferry
 
 Java 后端能力集合仓库（Gradle 多模块，Groovy DSL）。当前包含**文件传输组件（`axuu-file`）**、
-**分库分表组件（`axuu-sharding`）**、对应的**示例宿主应用（`axuu-file-example` / `axuu-sharding-example`）**、
-**数据库高级搜索（`axuu-datasearch`）**，以及配套的前端控制台。
+**分库分表组件（`axuu-sharding`）**、**数据库高级动态搜索组件（`axuu-featuresearch`）**、
+对应的**示例宿主应用（`axuu-file-example` / `axuu-sharding-example` / `axuu-featuresearch-example`）**，
+以及配套的前端控制台。
 
 所有 Java 模块都是 `cn.axuu` 组下的独立构件，可以被仓库外的项目单独引用。
 
@@ -16,15 +17,16 @@ Java 后端能力集合仓库（Gradle 多模块，Groovy DSL）。当前包含*
 | `axuu-file-example` | `:axuu-file-example` | `cn.axuu:axuu-file-example` | 可执行应用 | 示例宿主：引 `axuu-file` 对外提供 REST 接口 | [README](axuu-file-example/README.md) |
 | `axuu-sharding` | `:axuu-sharding` | `cn.axuu:axuu-sharding` | 库（可选自动装配） | 基于 ShardingSphere 5.4.0 + 原生 MyBatis 的双数据源隔离分库分表组件 | [README](axuu-sharding/README.md) |
 | `axuu-sharding-example` | `:axuu-sharding-example` | `cn.axuu:axuu-sharding-example` | 可执行应用 | 示例宿主：引 `axuu-sharding` 演示 2 库 × 10 表分片与自定义算法 | [README](axuu-sharding-example/README.md) |
-| `axuu-datasearch` | `:axuu-datasearch` | `cn.axuu:axuu-datasearch` | 可执行应用 | 基于 MyBatis 拦截器的高级搜索 | [README](axuu-datasearch/README.md) |
+| `axuu-featuresearch` | `:axuu-featuresearch` | `cn.axuu:axuu-featuresearch` | 库 / starter | 无限递归 JSON 高级搜索 + 多类型请求体缓存 + MyBatis 参数化改写 + 三表元数据管理 | [README](axuu-featuresearch/README.md) |
+| `axuu-featuresearch-example` | `:axuu-featuresearch-example` | `cn.axuu:axuu-featuresearch-example` | 可执行应用 | 示例宿主：引 `axuu-featuresearch` 演示订单列表高级搜索、多类型请求与元数据 CRUD | [README](axuu-featuresearch-example/README.md) |
 | `axuu-file-example-web` | —（非 Gradle 模块） | — | 前端 | Vue 3 控制台，对着 `axuu-file-example` 的接口 | [README](axuu-file-example-web/README.md) |
 
 依赖关系是单向的：
 
 ```
-axuu-file-example-web  ──HTTP──▶  axuu-file-example      ──project()──▶  axuu-file
-                                  axuu-sharding-example  ──project()──▶  axuu-sharding
-axuu-datasearch        （独立，目前不被上面任何一个依赖）
+axuu-file-example-web  ──HTTP──▶  axuu-file-example        ──project()──▶  axuu-file
+                                  axuu-sharding-example    ──project()──▶  axuu-sharding
+                                  axuu-featuresearch-example  ──project()──▶  axuu-featuresearch
 ```
 
 `axuu-file-example` 用 `project(':axuu-file')` 而不是 Maven 坐标引兄弟模块——宿主永远跟着当前源码走，
@@ -136,12 +138,12 @@ axuu-file  →  :axuu-file  →  cn.axuu:axuu-file  →  包 cn.axuu.file
 
 | 层面 | 统一后的取值 |
 | --- | --- |
-| 模块 / 坐标 | `axuu-file`、`axuu-file-example`、`axuu-sharding`、`axuu-sharding-example`、`axuu-datasearch` |
-| 包名 | `cn.axuu.file`、`cn.axuu.example`、`cn.axuu.datasearch` |
+| 模块 / 坐标 | `axuu-file`、`axuu-file-example`、`axuu-sharding`、`axuu-sharding-example`、`axuu-featuresearch` |
+| 包名 | `cn.axuu.file`、`cn.axuu.example`、`featuresearch` |
 | 主要类名 | `FileClient`、`FileProperties`、`FileAutoConfiguration`、`FileVerify`、`FileWebVerify` |
 | 配置前缀 | `axuu.file.*` |
 | 默认存储目录 | `./file-store` |
-| 入口类 / 测试类 | `AxuuExampleApplication` + `AxuuExampleApplicationTests`；`AxuuDataSearchApplication` + `AxuuDataSearchApplicationTests` |
+| 入口类 / 测试类 | `AxuuExampleApplication` + `AxuuExampleApplicationTests`；`AxuuFeatureSearchApplication` + `AxuuFeatureSearchApplicationTests` |
 | 前端环境变量 | `EXAMPLE_BACKEND`（覆盖 dev proxy 目标） |
 | 前端 REST 封装 | `src/api/file.js` |
 
@@ -191,7 +193,8 @@ Boot 4 默认改用 Jackson 3（`tools.jackson`）。凡是用 `com.fasterxml.ja
 | --- | --- |
 | `gradlew.bat verifyAll` | `axuu-file` 的 40 项核心 + 35 项 Web 装配 = 75 项端到端 |
 | `gradlew.bat :axuu-file-example:test` | 宿主应用能否真的把 starter 的三个核心 bean 注入进来 |
-| `gradlew.bat :axuu-datasearch:test -PdbTests` | 连真库跑 `contextLoads`（默认跳过，见该模块 README） |
+| `gradlew.bat :axuu-featuresearch:test` | `axuu-featuresearch` 核心单元测试 + H2/MyBatis/PageHelper 离线集成测试 |
+| `gradlew.bat :axuu-featuresearch-example:test` | `axuu-featuresearch-example` 全链路 MockMvc 端到端离线测试 |
 
 验证脚本不是单元测试的替代品，而是**真 HTTP + 真磁盘 + 真嵌入式 Tomcat** 的冒烟：
 断点续传这种东西，mock 出来的绿灯毫无意义——必须把进程真杀掉重启再测。
@@ -214,10 +217,11 @@ ferry/
 ├── axuu-file-example-web/     Vue 3 控制台（独立 npm 工程，不在 Gradle 里）
 ├── axuu-sharding/             ShardingSphere 5.4.0 分库分表组件（库，不产 bootJar）
 ├── axuu-sharding-example/     分库分表宿主应用（产 bootJar）
-└── axuu-datasearch/           高级搜索应用（产 bootJar）
+├── axuu-featuresearch/           高级动态搜索组件（库，不产 bootJar）
+└── axuu-featuresearch-example/   高级动态搜索宿主应用（产 bootJar）
 ```
 
-`axuu-file` 和 `axuu-datasearch` 目录里另有一份 wrapper，是为了能"在子目录里只构建该模块"：
+`axuu-file` 和 `axuu-featuresearch` 目录里另有一份 wrapper，是为了能"在子目录里只构建该模块"：
 
 ```bash
 cd axuu-file
@@ -230,7 +234,8 @@ gradlew.bat build        # 只跑 :axuu-file 的任务，不会牵连其他模�
 
 - [axuu-file/README.md](axuu-file/README.md) — 分片/秒传/续传的接口、配置、设计思路、后端面试问答
 - [axuu-file-example/README.md](axuu-file-example/README.md) — 文件传输宿主应用怎么起、两个必踩的配置坑
-- [axuu-datasearch/README.md](axuu-datasearch/README.md) — MyBatis 拦截器改写查询的机制
+- [axuu-featuresearch/README.md](axuu-featuresearch/README.md) — 高级动态搜索架构、多类型请求体缓存、递归 JSON 协议与三表元数据 API
+- [axuu-featuresearch-example/README.md](axuu-featuresearch-example/README.md) — 高级搜索示例宿主启动与多场景演示
 - [axuu-file-example-web/README.md](axuu-file-example-web/README.md) — 前端设计思路、状态机、面试问答
 - [axuu-sharding/README.md](axuu-sharding/README.md) — ShardingSphere 5.4.0 分库分表组件接入说明
 - [axuu-sharding-example/README.md](axuu-sharding-example/README.md) — 分库分表示例宿主与 2 库 × 10 表演示
