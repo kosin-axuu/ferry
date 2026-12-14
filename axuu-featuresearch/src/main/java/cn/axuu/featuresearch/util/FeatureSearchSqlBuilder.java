@@ -2,16 +2,24 @@ package cn.axuu.featuresearch.util;
 
 import cn.axuu.featuresearch.exception.InvalidFeatureSearchException;
 import cn.axuu.featuresearch.model.FeatureSearchNode;
+import cn.axuu.featuresearch.model.FieldMetadata;
 import cn.axuu.featuresearch.model.SqlBuildResult;
 import cn.axuu.featuresearch.model.SqlBuildResult.BoundParam;
 import org.apache.commons.lang3.StringUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -21,8 +29,8 @@ import java.util.regex.Pattern;
  * <ul>
  *     <li>全参数化占位符（{@code ?}），杜绝 SQL 注入；</li>
  *     <li>字段名与别名严格通过白名单映射 + 正则校验；</li>
- *     <li>操作符与逻辑连接符严格白名单校验；</li>
- *     <li>支持任意层级嵌套分组，内置最大递归深度与最大条件数防护；</li>
+ *     <li>操作符与逻辑连接符严格白名单校验，并支持按字段级 {@code operators} 配置做服务端强校验；</li>
+ *     <li>支持任意层级嵌套分组，内置最大递归深度、最大条件数与单 {@code IN} 元素个数上限防护；</li>
  *     <li>自动忽略空条件/空分组，绝不产生 {@code WHERE ()} 或悬空 {@code AND/OR}。</li>
  * </ul>
  */
@@ -31,47 +39,71 @@ public class FeatureSearchSqlBuilder {
     public static final String PARAM_PREFIX = "__axuu_ds_p";
     public static final int DEFAULT_MAX_DEPTH = 16;
     public static final int DEFAULT_MAX_CONDITIONS = 100;
+    public static final int DEFAULT_MAX_IN_VALUES = 500;
 
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 
     private final int maxDepth;
     private final int maxConditions;
+    private final int maxInValues;
     private final boolean strictFieldWhitelist;
+    private final boolean strictFieldOperators;
 
     public FeatureSearchSqlBuilder() {
-        this(DEFAULT_MAX_DEPTH, DEFAULT_MAX_CONDITIONS, false);
+        this(DEFAULT_MAX_DEPTH, DEFAULT_MAX_CONDITIONS, DEFAULT_MAX_IN_VALUES, false, false);
     }
 
     public FeatureSearchSqlBuilder(int maxDepth, int maxConditions, boolean strictFieldWhitelist) {
+        this(maxDepth, maxConditions, DEFAULT_MAX_IN_VALUES, strictFieldWhitelist, false);
+    }
+
+    public FeatureSearchSqlBuilder(int maxDepth,
+                                   int maxConditions,
+                                   int maxInValues,
+                                   boolean strictFieldWhitelist,
+                                   boolean strictFieldOperators) {
         this.maxDepth = maxDepth > 0 ? maxDepth : DEFAULT_MAX_DEPTH;
         this.maxConditions = maxConditions > 0 ? maxConditions : DEFAULT_MAX_CONDITIONS;
+        this.maxInValues = maxInValues > 0 ? maxInValues : DEFAULT_MAX_IN_VALUES;
         this.strictFieldWhitelist = strictFieldWhitelist;
+        this.strictFieldOperators = strictFieldOperators;
     }
 
     /**
-     * 编译递归条件树为 WHERE 子句与参数列表。
-     *
-     * @param nodes        顶层条件节点列表
-     * @param alias        子查询外层别名（如 {@code axuu_ds}）
-     * @param fieldMapping 字段映射/白名单表（key: 前端传入 column，value: 数据库列名），可为 null 或空
-     * @param enforceWhitelist 是否对本次查询启用白名单校验（通常在存在 tableCode 且开启严格模式时为 true）
-     * @return 编译结果；若无有效条件则返回 {@link SqlBuildResult#empty()}
+     * 使用字段元数据映射（含字段级允许操作符）编译条件树。
      */
-    public SqlBuildResult build(List<FeatureSearchNode> nodes,
-                                String alias,
-                                Map<String, String> fieldMapping,
-                                boolean enforceWhitelist) {
+    public SqlBuildResult buildWithMetadata(List<FeatureSearchNode> nodes,
+                                            String alias,
+                                            Map<String, FieldMetadata> fieldMetadata,
+                                            boolean enforceWhitelist,
+                                            boolean enforceOperators) {
         if (nodes == null || nodes.isEmpty()) {
             return SqlBuildResult.empty();
         }
         String safeAlias = validateIdentifier(StringUtils.defaultIfBlank(alias, "axuu_ds"), "子查询别名");
-        Map<String, String> mapping = fieldMapping == null ? Collections.emptyMap() : fieldMapping;
-        BuildContext ctx = new BuildContext(safeAlias, mapping, enforceWhitelist || strictFieldWhitelist);
+        Map<String, FieldMetadata> metaMap = fieldMetadata == null ? Collections.emptyMap() : fieldMetadata;
+        BuildContext ctx = new BuildContext(
+                safeAlias,
+                metaMap,
+                enforceWhitelist || strictFieldWhitelist,
+                enforceOperators || strictFieldOperators
+        );
         String clause = buildGroup(nodes, 1, ctx);
         if (StringUtils.isBlank(clause)) {
             return SqlBuildResult.empty();
         }
         return new SqlBuildResult(clause, ctx.params);
+    }
+
+    /**
+     * 编译递归条件树为 WHERE 子句与参数列表（简化列名映射重载）。
+     */
+    public SqlBuildResult build(List<FeatureSearchNode> nodes,
+                                String alias,
+                                Map<String, String> fieldMapping,
+                                boolean enforceWhitelist) {
+        Map<String, FieldMetadata> metaMap = toMetadataMap(fieldMapping);
+        return buildWithMetadata(nodes, alias, metaMap, enforceWhitelist, false);
     }
 
     /**
@@ -136,10 +168,12 @@ public class FeatureSearchSqlBuilder {
         }
 
         String op = normalizeOperator(rawOperator);
-        String colExpr = ctx.alias + "." + resolveColumn(rawColumn, ctx);
+        ResolvedField resolved = resolveField(rawColumn, ctx);
+        String colExpr = ctx.alias + "." + resolved.dbColumn;
 
         // 1. 空值判断（兼容 operator="IS" + inputValue1="NULL"/"NOT NULL"）
         if ("IS NULL".equals(op) || "IS NOT NULL".equals(op)) {
+            checkFieldOperatorAllowed(rawColumn, op, resolved.metadata, ctx);
             ctx.incrementConditionCount(maxConditions);
             return colExpr + " " + op;
         }
@@ -150,8 +184,10 @@ public class FeatureSearchSqlBuilder {
             }
             String normalizedVal = collapseSpaces(val).toUpperCase(Locale.ROOT);
             if ("NULL".equals(normalizedVal) || "NOT NULL".equals(normalizedVal)) {
+                String effectiveOp = "IS " + normalizedVal;
+                checkFieldOperatorAllowed(rawColumn, effectiveOp, resolved.metadata, ctx);
                 ctx.incrementConditionCount(maxConditions);
-                return colExpr + " IS " + normalizedVal;
+                return colExpr + " " + effectiveOp;
             }
             throw new InvalidFeatureSearchException("IS 操作符仅支持 NULL 或 NOT NULL，当前值: " + val);
         }
@@ -166,9 +202,10 @@ public class FeatureSearchSqlBuilder {
             if (v1 == null || v2 == null) {
                 throw new InvalidFeatureSearchException(op + " 操作符必须同时提供 inputValue1 和 inputValue2");
             }
+            checkFieldOperatorAllowed(rawColumn, op, resolved.metadata, ctx);
             ctx.incrementConditionCount(maxConditions);
-            ctx.addParam(v1);
-            ctx.addParam(v2);
+            ctx.addParam(coerceValue(v1, resolved.metadata, false));
+            ctx.addParam(coerceValue(v2, resolved.metadata, true));
             return colExpr + " " + op + " ? AND ?";
         }
 
@@ -179,7 +216,11 @@ public class FeatureSearchSqlBuilder {
             if (items.isEmpty()) {
                 return "";
             }
+            if (items.size() > maxInValues) {
+                throw new InvalidFeatureSearchException("IN / NOT IN 条件元素数量超过上限: " + maxInValues);
+            }
             String effectiveOp = ("NOT IN".equals(op) || "!=".equals(op) || "<>".equals(op)) ? "NOT IN" : "IN";
+            checkFieldOperatorAllowed(rawColumn, effectiveOp, resolved.metadata, ctx);
             ctx.incrementConditionCount(maxConditions);
             StringBuilder placeholders = new StringBuilder();
             for (int i = 0; i < items.size(); i++) {
@@ -187,7 +228,7 @@ public class FeatureSearchSqlBuilder {
                     placeholders.append(", ");
                 }
                 placeholders.append('?');
-                ctx.addParam(items.get(i));
+                ctx.addParam(coerceValue(items.get(i), resolved.metadata, false));
             }
             return colExpr + " " + effectiveOp + " (" + placeholders + ")";
         }
@@ -200,6 +241,10 @@ public class FeatureSearchSqlBuilder {
                 if (items.isEmpty()) {
                     return "";
                 }
+                if (items.size() > maxInValues) {
+                    throw new InvalidFeatureSearchException("多值 LIKE 条件元素数量超过上限: " + maxInValues);
+                }
+                checkFieldOperatorAllowed(rawColumn, op, resolved.metadata, ctx);
                 ctx.incrementConditionCount(maxConditions);
                 String joiner = "NOT LIKE".equals(op) ? " AND " : " OR ";
                 StringBuilder likeGroup = new StringBuilder();
@@ -216,6 +261,7 @@ public class FeatureSearchSqlBuilder {
             if (val == null) {
                 return "";
             }
+            checkFieldOperatorAllowed(rawColumn, op, resolved.metadata, ctx);
             ctx.incrementConditionCount(maxConditions);
             ctx.addParam(wrapLikePattern(op, val));
             return colExpr + " " + sqlOp + " ?";
@@ -227,33 +273,66 @@ public class FeatureSearchSqlBuilder {
             if (val == null) {
                 return "";
             }
+            checkFieldOperatorAllowed(rawColumn, op, resolved.metadata, ctx);
             ctx.incrementConditionCount(maxConditions);
-            ctx.addParam(val);
+            boolean endOfDay = "<=".equals(op);
+            ctx.addParam(coerceValue(val, resolved.metadata, endOfDay));
             return colExpr + " " + op + " ?";
         }
 
         throw new InvalidFeatureSearchException("不支持的高级搜索操作符: " + rawOperator);
     }
 
-    private String resolveColumn(String rawColumn, BuildContext ctx) {
-        String mapped = null;
-        if (!ctx.fieldMapping.isEmpty()) {
-            mapped = ctx.fieldMapping.get(rawColumn);
-            if (mapped == null) {
-                mapped = ctx.fieldMapping.get(FieldUtil.humpToUnderline(rawColumn));
+    private ResolvedField resolveField(String rawColumn, BuildContext ctx) {
+        FieldMetadata meta = null;
+        if (!ctx.fieldMetadata.isEmpty()) {
+            meta = ctx.fieldMetadata.get(rawColumn);
+            if (meta == null) {
+                meta = ctx.fieldMetadata.get(FieldUtil.humpToUnderline(rawColumn));
             }
-            if (mapped == null) {
-                mapped = ctx.fieldMapping.get(FieldUtil.underlineToHump(rawColumn));
+            if (meta == null) {
+                meta = ctx.fieldMetadata.get(FieldUtil.underlineToHump(rawColumn));
             }
         }
-        if (mapped != null) {
-            return validateIdentifier(mapped.trim(), "映射数据库字段");
+        if (meta != null) {
+            String dbCol = validateIdentifier(meta.getDbColumn().trim(), "映射数据库字段");
+            return new ResolvedField(dbCol, meta);
         }
         if (ctx.enforceWhitelist) {
             throw new InvalidFeatureSearchException("字段未在表单配置白名单中允许检索: " + rawColumn);
         }
         String converted = FieldUtil.humpToUnderline(rawColumn);
-        return validateIdentifier(converted, "检索字段");
+        return new ResolvedField(validateIdentifier(converted, "检索字段"), null);
+    }
+
+    private void checkFieldOperatorAllowed(String rawColumn,
+                                           String effectiveOp,
+                                           FieldMetadata metadata,
+                                           BuildContext ctx) {
+        if (!ctx.enforceOperators || metadata == null || !metadata.hasOperatorRestrictions()) {
+            return;
+        }
+        Set<String> allowed = metadata.getAllowedOperators();
+        if (allowed.contains(effectiveOp)) {
+            return;
+        }
+        // 兼容 != 与 <> 等价
+        if ("!=".equals(effectiveOp) && allowed.contains("<>")) {
+            return;
+        }
+        if ("<>".equals(effectiveOp) && allowed.contains("!=")) {
+            return;
+        }
+        throw new InvalidFeatureSearchException("字段 [" + rawColumn + "] 不允许使用操作符: " + effectiveOp);
+    }
+
+    private Map<String, FieldMetadata> toMetadataMap(Map<String, String> fieldMapping) {
+        if (fieldMapping == null || fieldMapping.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, FieldMetadata> map = new LinkedHashMap<>(fieldMapping.size());
+        fieldMapping.forEach((k, v) -> map.put(k, new FieldMetadata(v, Collections.emptySet())));
+        return map;
     }
 
     private String validateIdentifier(String identifier, String label) {
@@ -300,6 +379,45 @@ public class FeatureSearchSqlBuilder {
             return value + "%";
         }
         return "%" + value + "%";
+    }
+
+    private Object coerceValue(Object raw, FieldMetadata metadata, boolean endOfDayIfDateOnly) {
+        if (raw == null || metadata == null || StringUtils.isBlank(metadata.getDataType())) {
+            return raw;
+        }
+        String type = metadata.getDataType().trim().toUpperCase(Locale.ROOT);
+        String text = raw.toString().trim();
+        try {
+            return switch (type) {
+                case "NUMBER", "DECIMAL", "NUMERIC" ->
+                        (raw instanceof BigDecimal bd) ? bd : new BigDecimal(text);
+                case "INT", "INTEGER" ->
+                        (raw instanceof Integer i) ? i : Integer.valueOf(new BigDecimal(text).intValueExact());
+                case "LONG", "BIGINT" ->
+                        (raw instanceof Long l) ? l : Long.valueOf(new BigDecimal(text).longValueExact());
+                case "DATETIME", "TIMESTAMP" -> parseDateTime(raw, text, endOfDayIfDateOnly);
+                case "DATE" -> (raw instanceof LocalDate ld) ? ld : LocalDate.parse(text.substring(0, Math.min(text.length(), 10)));
+                case "BOOLEAN", "BOOL" -> (raw instanceof Boolean b) ? b : Boolean.valueOf(text);
+                default -> raw;
+            };
+        } catch (Exception e) {
+            throw new InvalidFeatureSearchException("字段参数值 [" + text + "] 无法转换为目标类型 " + type, e);
+        }
+    }
+
+    private LocalDateTime parseDateTime(Object raw, String text, boolean endOfDayIfDateOnly) {
+        if (raw instanceof LocalDateTime ldt) {
+            return ldt;
+        }
+        if (text.length() == 10) {
+            LocalDate date = LocalDate.parse(text);
+            return endOfDayIfDateOnly ? date.atTime(LocalTime.of(23, 59, 59)) : date.atStartOfDay();
+        }
+        String normalized = text.replace(' ', 'T');
+        if (normalized.length() == 16) {
+            normalized = normalized + ":00";
+        }
+        return LocalDateTime.parse(normalized, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
     }
 
     private Object normalizeScalar(Object raw) {
@@ -365,17 +483,25 @@ public class FeatureSearchSqlBuilder {
         return result;
     }
 
+    private record ResolvedField(String dbColumn, FieldMetadata metadata) {
+    }
+
     private static final class BuildContext {
         final String alias;
-        final Map<String, String> fieldMapping;
+        final Map<String, FieldMetadata> fieldMetadata;
         final boolean enforceWhitelist;
+        final boolean enforceOperators;
         final List<BoundParam> params = new ArrayList<>();
         int conditionCount = 0;
 
-        BuildContext(String alias, Map<String, String> fieldMapping, boolean enforceWhitelist) {
+        BuildContext(String alias,
+                     Map<String, FieldMetadata> fieldMetadata,
+                     boolean enforceWhitelist,
+                     boolean enforceOperators) {
             this.alias = alias;
-            this.fieldMapping = fieldMapping;
+            this.fieldMetadata = fieldMetadata;
             this.enforceWhitelist = enforceWhitelist;
+            this.enforceOperators = enforceOperators;
         }
 
         void incrementConditionCount(int limit) {

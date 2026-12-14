@@ -35,7 +35,12 @@ axuu:
     max-cache-bytes: 1048576
     max-depth: 16
     max-conditions: 100
+    max-in-values: 500
     strict-field-whitelist: true
+    strict-field-operators: true
+    require-trigger-header: false
+    trigger-header-name: X-Feature-Search
+    metadata-cache-ttl-seconds: 60
     metadata-enabled: true
     metadata-api-enabled: true
     metadata-api-prefix: /axuu/featuresearch

@@ -90,6 +90,10 @@ public class FeatureSearchHandlerInterceptor extends FeatureSearchThreadLocal im
         if (!trimmed.startsWith("{")) {
             return null;
         }
+        // 快速子串短路：绝大多数不包含 featureSearch 键的普通 JSON 写请求直接跳过反序列化
+        if (!trimmed.contains("\"" + KEY_FEATURE_SEARCH + "\"")) {
+            return null;
+        }
         JsonNode root;
         try {
             root = objectMapper.readTree(trimmed);

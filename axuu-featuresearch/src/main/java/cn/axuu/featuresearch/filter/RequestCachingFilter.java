@@ -30,17 +30,28 @@ import java.util.Locale;
 public class RequestCachingFilter implements Filter {
 
     public static final int DEFAULT_MAX_CACHE_BYTES = 1024 * 1024;
+    public static final String DEFAULT_TRIGGER_HEADER = "X-Feature-Search";
 
     private static final Logger log = LoggerFactory.getLogger(RequestCachingFilter.class);
 
     private final int maxCacheBytes;
+    private final boolean requireTriggerHeader;
+    private final String triggerHeaderName;
 
     public RequestCachingFilter() {
-        this(DEFAULT_MAX_CACHE_BYTES);
+        this(DEFAULT_MAX_CACHE_BYTES, false, DEFAULT_TRIGGER_HEADER);
     }
 
     public RequestCachingFilter(int maxCacheBytes) {
+        this(maxCacheBytes, false, DEFAULT_TRIGGER_HEADER);
+    }
+
+    public RequestCachingFilter(int maxCacheBytes, boolean requireTriggerHeader, String triggerHeaderName) {
         this.maxCacheBytes = maxCacheBytes > 0 ? maxCacheBytes : DEFAULT_MAX_CACHE_BYTES;
+        this.requireTriggerHeader = requireTriggerHeader;
+        this.triggerHeaderName = (triggerHeaderName == null || triggerHeaderName.isBlank())
+                ? DEFAULT_TRIGGER_HEADER
+                : triggerHeaderName.trim();
     }
 
     @Override
@@ -89,6 +100,16 @@ public class RequestCachingFilter implements Filter {
         if (!("POST".equals(upperMethod) || "PUT".equals(upperMethod)
                 || "PATCH".equals(upperMethod) || "DELETE".equals(upperMethod))) {
             return false;
+        }
+
+        // 若开启触发 Header 门控，则仅在前端显式携带触发 Header 时才缓存请求体，避免无关写接口的内存拷贝
+        if (requireTriggerHeader) {
+            String headerVal = request.getHeader(triggerHeaderName);
+            if (headerVal == null || headerVal.isBlank()
+                    || "false".equalsIgnoreCase(headerVal.trim())
+                    || "0".equals(headerVal.trim())) {
+                return false;
+            }
         }
 
         String contentType = request.getContentType();

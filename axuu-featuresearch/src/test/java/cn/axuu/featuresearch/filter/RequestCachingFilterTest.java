@@ -1,12 +1,17 @@
 package cn.axuu.featuresearch.filter;
 
+import cn.axuu.featuresearch.abs.FeatureSearchThreadLocal;
 import cn.axuu.featuresearch.config.wrapper.RepeatableReadHttpServletRequestWrapper;
+import cn.axuu.featuresearch.interceptor.FeatureSearchHandlerInterceptor;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,5 +94,51 @@ class RequestCachingFilterTest {
             String downstreamRead = new String(wrapper.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(downstreamRead).isEqualTo(largePayload);
         });
+    }
+
+    @Test
+    void requireTriggerHeader_skipsCachingForNormalWriteRequestsAndCachesWhenHeaderPresent() throws Exception {
+        RequestCachingFilter filter = new RequestCachingFilter(1024, true, "X-Feature-Search");
+        byte[] body = "{\"orderNo\":\"ORD-1\"}".getBytes(StandardCharsets.UTF_8);
+
+        // 无触发 Header -> 零拷贝直接透传
+        MockHttpServletRequest normalReq = new MockHttpServletRequest("POST", "/api/orders/create");
+        normalReq.setContentType("application/json");
+        normalReq.setContent(body);
+        filter.doFilter(normalReq, new MockHttpServletResponse(), (req, res) -> assertThat(req).isSameAs(normalReq));
+
+        // 携带触发 Header -> 包装缓存
+        MockHttpServletRequest searchReq = new MockHttpServletRequest("POST", "/api/orders/search");
+        searchReq.setContentType("application/json");
+        searchReq.addHeader("X-Feature-Search", "1");
+        searchReq.setContent(body);
+        filter.doFilter(searchReq, new MockHttpServletResponse(),
+                (req, res) -> assertThat(req).isInstanceOf(RepeatableReadHttpServletRequestWrapper.class));
+    }
+
+    @Test
+    void handlerInterceptor_shortCircuitsJsonWithoutFeatureSearchKey() throws Exception {
+        AtomicInteger readTreeCalls = new AtomicInteger();
+        ObjectMapper spyMapper = new ObjectMapper() {
+            @Override
+            public JsonNode readTree(String content) throws com.fasterxml.jackson.core.JsonProcessingException {
+                readTreeCalls.incrementAndGet();
+                return super.readTree(content);
+            }
+        };
+        FeatureSearchHandlerInterceptor interceptor = new FeatureSearchHandlerInterceptor(spyMapper);
+
+        MockHttpServletRequest normalJsonReq = new MockHttpServletRequest("POST", "/api/orders/create");
+        normalJsonReq.setContentType("application/json");
+        normalJsonReq.setContent("{\"customerName\":\"星辰科技\",\"amount\":999}".getBytes(StandardCharsets.UTF_8));
+        RepeatableReadHttpServletRequestWrapper wrapped = new RepeatableReadHttpServletRequestWrapper(normalJsonReq, 1024);
+
+        try {
+            interceptor.preHandle(wrapped, new MockHttpServletResponse(), new Object());
+            assertThat(readTreeCalls.get()).isZero();
+            assertThat(FeatureSearchThreadLocal.getContext()).isNull();
+        } finally {
+            FeatureSearchThreadLocal.clearContext();
+        }
     }
 }

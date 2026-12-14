@@ -171,6 +171,21 @@ class FeatureSearchExampleE2ETest {
                         .content(unwhitelistedBody))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("INVALID_FEATURE_SEARCH"));
+
+        // 服务端操作符强校验开启：region 仅允许 =,!=,IN,NOT IN，尝试传入 LIKE -> 400
+        String disallowedOpBody = """
+                {
+                  "tableCode": "demo_order",
+                  "featureSearch": [
+                    { "column": "region", "operator": "LIKE", "inputValue1": "华" }
+                  ]
+                }
+                """;
+        mockMvc.perform(post("/api/orders/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(disallowedOpBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_FEATURE_SEARCH"));
     }
 
     @Test

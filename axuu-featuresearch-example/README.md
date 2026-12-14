@@ -93,7 +93,9 @@ gradlew.bat :axuu-featuresearch-example:test
 ```
 
 `FeatureSearchExampleE2ETest` 完整覆盖：
-- POST JSON 无限递归条件树 + 普通搜索 `<foreach>` + PageHelper 分页总数一致性；
+- POST JSON 无限递归条件树 + 普通搜索 `<foreach>` + PageHelper 分页总数一致性（`DemoOrderMapper.xml` 刻意不在子查询内层写 `ORDER BY`，统一由外层 `PageHelper` 排序，演示避免派生表双重排序的最佳实践）；
 - GET Query、`application/x-www-form-urlencoded`、`multipart/form-data`（带文件上传）多类型请求体透传验证；
-- SQL 注入载荷与未在白名单中配置的字段返回 HTTP 400；
+- SQL 注入载荷、未在白名单中配置的字段、以及字段在白名单内但使用了未授权操作符（如对 `region` 传 `LIKE`）均返回 HTTP 400；
 - 三张元数据配置表（表单、字段、配置记录 + 设默认方案）全流程 CRUD。
+
+> 关于本组件的**优缺点、适用边界、接入影响与生产避坑指南**，请详见核心组件文档：[axuu-featuresearch/README.md](../axuu-featuresearch/README.md#选型评估能解决什么优缺点与影响分析)。

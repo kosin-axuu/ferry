@@ -33,7 +33,7 @@ public interface FormFieldConfigMapper {
 
     @Insert("INSERT INTO axuu_form_field_config (main_id, attr_show_code, attr_code, attr_name, catelog, data_type, operators, sort_order, enabled) " +
             "VALUES (#{mainId}, #{attrShowCode}, #{attrCode}, #{attrName}, #{catelog}, #{dataType}, #{operators}, #{sortOrder}, #{enabled})")
-    @Options(useGeneratedKeys = true, keyProperty = "id")
+    @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insert(FormFieldConfig record);
 
     @Update("UPDATE axuu_form_field_config SET main_id = #{mainId}, attr_show_code = #{attrShowCode}, attr_code = #{attrCode}, " +

@@ -43,6 +43,7 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -247,6 +248,83 @@ class MyBatisPageHelperIntegrationTest {
             TestOrderMapper mapper = session.getMapper(TestOrderMapper.class);
             assertThatThrownBy(() -> mapper.selectOrders(null))
                     .hasRootCauseInstanceOf(InvalidFeatureSearchException.class);
+        }
+    }
+
+    @Test
+    void databaseFieldMappingResolver_cachesMetadataAndEvictsOnMutation() {
+        try (SqlSession session = sqlSessionFactory.openSession(true)) {
+            FormConfigMapper realFormMapper = session.getMapper(FormConfigMapper.class);
+            FormFieldConfigMapper realFieldMapper = session.getMapper(FormFieldConfigMapper.class);
+            ConfigRecordMapper realRecordMapper = session.getMapper(ConfigRecordMapper.class);
+
+            AtomicInteger selectByCodeCalls = new AtomicInteger();
+            FormConfigMapper countingFormMapper = new FormConfigMapper() {
+                @Override
+                public FormConfig selectByPrimaryKey(Integer id) {
+                    return realFormMapper.selectByPrimaryKey(id);
+                }
+
+                @Override
+                public FormConfig selectByCode(String code) {
+                    selectByCodeCalls.incrementAndGet();
+                    return realFormMapper.selectByCode(code);
+                }
+
+                @Override
+                public List<FormConfig> selectAll() {
+                    return realFormMapper.selectAll();
+                }
+
+                @Override
+                public int insert(FormConfig record) {
+                    return realFormMapper.insert(record);
+                }
+
+                @Override
+                public int updateByPrimaryKey(FormConfig record) {
+                    return realFormMapper.updateByPrimaryKey(record);
+                }
+
+                @Override
+                public int deleteByPrimaryKey(Integer id) {
+                    return realFormMapper.deleteByPrimaryKey(id);
+                }
+            };
+
+            DatabaseFieldMappingResolver resolver = new DatabaseFieldMappingResolver(
+                    countingFormMapper, realFieldMapper, true, 60
+            );
+            FeatureSearchMetadataService metaService = new FeatureSearchMetadataServiceImpl(
+                    countingFormMapper, realFieldMapper, realRecordMapper, resolver
+            );
+
+            // 连续读取 3 次，只查数据库 1 次（后 2 次命中本地缓存）
+            assertThat(resolver.resolveFieldMetadata("test_order")).containsKey("customerName");
+            assertThat(resolver.resolveFieldMetadata("test_order")).containsKey("region");
+            assertThat(resolver.resolveFieldMetadata("test_order")).containsKey("status");
+            assertThat(selectByCodeCalls.get()).isEqualTo(1);
+
+            // 通过元数据服务新增字段 -> 自动失效缓存 -> 下次查询重新回源并立即看到新字段
+            FormConfig form = realFormMapper.selectByCode("test_order");
+            FormFieldConfig extra = new FormFieldConfig();
+            extra.setMainId(form.getId());
+            extra.setAttrShowCode("orderNoTmp");
+            extra.setAttrCode("order_no");
+            extra.setAttrName("临时订单号");
+            extra.setCatelog(1);
+            extra.setDataType("TEXT");
+            extra.setOperators("=,LIKE");
+            metaService.createField(extra);
+
+            try {
+                var refreshed = resolver.resolveFieldMetadata("test_order");
+                assertThat(selectByCodeCalls.get()).isEqualTo(2);
+                assertThat(refreshed).containsKey("orderNoTmp");
+                assertThat(refreshed.get("orderNoTmp").getAllowedOperators()).containsExactlyInAnyOrder("=", "LIKE");
+            } finally {
+                metaService.deleteField(extra.getId());
+            }
         }
     }
 }

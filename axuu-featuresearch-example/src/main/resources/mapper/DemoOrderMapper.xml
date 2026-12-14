@@ -28,7 +28,6 @@
                 </foreach>
             </if>
         </where>
-        ORDER BY id ASC
     </select>
 
 </mapper>

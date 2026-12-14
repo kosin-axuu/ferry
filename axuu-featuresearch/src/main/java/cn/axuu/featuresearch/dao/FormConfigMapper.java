@@ -29,7 +29,7 @@ public interface FormConfigMapper {
 
     @Insert("INSERT INTO axuu_form_config (code, name, database_name, table_name, enabled, remark) " +
             "VALUES (#{code}, #{name}, #{databaseName}, #{tableName}, #{enabled}, #{remark})")
-    @Options(useGeneratedKeys = true, keyProperty = "id")
+    @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insert(FormConfig record);
 
     @Update("UPDATE axuu_form_config SET code = #{code}, name = #{name}, database_name = #{databaseName}, " +

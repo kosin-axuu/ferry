@@ -7,6 +7,7 @@ import cn.axuu.featuresearch.dao.FormFieldConfigMapper;
 import cn.axuu.featuresearch.filter.RequestCachingFilter;
 import cn.axuu.featuresearch.interceptor.FeatureSearchHandlerInterceptor;
 import cn.axuu.featuresearch.interceptor.FeatureSearchMyBatisQueryInterceptor;
+import cn.axuu.featuresearch.model.FieldMetadata;
 import cn.axuu.featuresearch.service.FeatureSearchMetadataService;
 import cn.axuu.featuresearch.service.FieldMappingResolver;
 import cn.axuu.featuresearch.service.impl.FeatureSearchMetadataServiceImpl;
@@ -20,6 +21,7 @@ import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -38,6 +40,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
 /**
  * {@code axuu-featuresearch} Spring Boot 自动装配入口（兼容 Spring Boot 3.x / 4.x）。
@@ -58,7 +61,9 @@ public class AxuuFeatureSearchAutoConfiguration {
         return new FeatureSearchSqlBuilder(
                 properties.getMaxDepth(),
                 properties.getMaxConditions(),
-                properties.isStrictFieldWhitelist()
+                properties.getMaxInValues(),
+                properties.isStrictFieldWhitelist(),
+                properties.isStrictFieldOperators()
         );
     }
 
@@ -75,7 +80,11 @@ public class AxuuFeatureSearchAutoConfiguration {
         public FilterRegistrationBean<RequestCachingFilter> axuuFeatureSearchRequestCachingFilter(
                 AxuuFeatureSearchProperties properties) {
             FilterRegistrationBean<RequestCachingFilter> registration = new FilterRegistrationBean<>();
-            registration.setFilter(new RequestCachingFilter(properties.getMaxCacheBytes()));
+            registration.setFilter(new RequestCachingFilter(
+                    properties.getMaxCacheBytes(),
+                    properties.isRequireTriggerHeader(),
+                    properties.getTriggerHeaderName()
+            ));
             List<String> patterns = properties.getFilterUrlPatterns();
             if (patterns == null || patterns.isEmpty()) {
                 registration.addUrlPatterns("/*");
@@ -135,12 +144,46 @@ public class AxuuFeatureSearchAutoConfiguration {
                 FeatureSearchSqlBuilder sqlBuilder,
                 ObjectProvider<FieldMappingResolver> resolverProvider,
                 AxuuFeatureSearchProperties properties) {
-            // 通过延迟代理避免 SqlSessionFactory <-> Mapper <-> Interceptor 循环依赖
-            FieldMappingResolver lazyResolver = tableCode -> {
-                FieldMappingResolver delegate = resolverProvider.getIfAvailable();
-                return delegate != null ? delegate.resolveFieldMapping(tableCode) : FieldMappingResolver.NOOP.resolveFieldMapping(tableCode);
+            // 通过延迟代理完整透传 resolveFieldMetadata / evict，避免 SqlSessionFactory <-> Mapper <-> Interceptor 循环依赖
+            FieldMappingResolver lazyResolver = new FieldMappingResolver() {
+                @Override
+                public Map<String, String> resolveFieldMapping(String tableCode) {
+                    FieldMappingResolver delegate = resolverProvider.getIfAvailable();
+                    return delegate != null
+                            ? delegate.resolveFieldMapping(tableCode)
+                            : FieldMappingResolver.NOOP.resolveFieldMapping(tableCode);
+                }
+
+                @Override
+                public Map<String, FieldMetadata> resolveFieldMetadata(String tableCode) {
+                    FieldMappingResolver delegate = resolverProvider.getIfAvailable();
+                    return delegate != null
+                            ? delegate.resolveFieldMetadata(tableCode)
+                            : FieldMappingResolver.NOOP.resolveFieldMetadata(tableCode);
+                }
+
+                @Override
+                public void evict(String tableCode) {
+                    FieldMappingResolver delegate = resolverProvider.getIfAvailable();
+                    if (delegate != null) {
+                        delegate.evict(tableCode);
+                    }
+                }
+
+                @Override
+                public void evictAll() {
+                    FieldMappingResolver delegate = resolverProvider.getIfAvailable();
+                    if (delegate != null) {
+                        delegate.evictAll();
+                    }
+                }
             };
-            return new FeatureSearchMyBatisQueryInterceptor(sqlBuilder, lazyResolver, properties.isStrictFieldWhitelist());
+            return new FeatureSearchMyBatisQueryInterceptor(
+                    sqlBuilder,
+                    lazyResolver,
+                    properties.isStrictFieldWhitelist(),
+                    properties.isStrictFieldOperators()
+            );
         }
 
         @Bean
@@ -199,28 +242,23 @@ public class AxuuFeatureSearchAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<FormConfigMapper> axuuFormConfigMapper(SqlSessionFactory sqlSessionFactory) {
-            return createMapperFactoryBean(FormConfigMapper.class, sqlSessionFactory);
+        public MapperFactoryBean<FormConfigMapper> axuuFormConfigMapper(ListableBeanFactory beanFactory,
+                                                                        AxuuFeatureSearchProperties properties) {
+            return createMapperFactoryBean(FormConfigMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<FormFieldConfigMapper> axuuFormFieldConfigMapper(SqlSessionFactory sqlSessionFactory) {
-            return createMapperFactoryBean(FormFieldConfigMapper.class, sqlSessionFactory);
+        public MapperFactoryBean<FormFieldConfigMapper> axuuFormFieldConfigMapper(ListableBeanFactory beanFactory,
+                                                                                  AxuuFeatureSearchProperties properties) {
+            return createMapperFactoryBean(FormFieldConfigMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<ConfigRecordMapper> axuuConfigRecordMapper(SqlSessionFactory sqlSessionFactory) {
-            return createMapperFactoryBean(ConfigRecordMapper.class, sqlSessionFactory);
-        }
-
-        @Bean
-        @ConditionalOnMissingBean
-        public FeatureSearchMetadataService featureSearchMetadataService(FormConfigMapper formConfigMapper,
-                                                                   FormFieldConfigMapper formFieldConfigMapper,
-                                                                   ConfigRecordMapper configRecordMapper) {
-            return new FeatureSearchMetadataServiceImpl(formConfigMapper, formFieldConfigMapper, configRecordMapper);
+        public MapperFactoryBean<ConfigRecordMapper> axuuConfigRecordMapper(ListableBeanFactory beanFactory,
+                                                                            AxuuFeatureSearchProperties properties) {
+            return createMapperFactoryBean(ConfigRecordMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
@@ -228,7 +266,26 @@ public class AxuuFeatureSearchAutoConfiguration {
         public FieldMappingResolver databaseFieldMappingResolver(FormConfigMapper formConfigMapper,
                                                                  FormFieldConfigMapper formFieldConfigMapper,
                                                                  AxuuFeatureSearchProperties properties) {
-            return new DatabaseFieldMappingResolver(formConfigMapper, formFieldConfigMapper, properties.isStrictFieldWhitelist());
+            return new DatabaseFieldMappingResolver(
+                    formConfigMapper,
+                    formFieldConfigMapper,
+                    properties.isStrictFieldWhitelist(),
+                    properties.getMetadataCacheTtlSeconds()
+            );
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        public FeatureSearchMetadataService featureSearchMetadataService(FormConfigMapper formConfigMapper,
+                                                                         FormFieldConfigMapper formFieldConfigMapper,
+                                                                         ConfigRecordMapper configRecordMapper,
+                                                                         ObjectProvider<FieldMappingResolver> resolverProvider) {
+            return new FeatureSearchMetadataServiceImpl(
+                    formConfigMapper,
+                    formFieldConfigMapper,
+                    configRecordMapper,
+                    resolverProvider.getIfAvailable(() -> FieldMappingResolver.NOOP)
+            );
         }
 
         @Bean
@@ -237,6 +294,26 @@ public class AxuuFeatureSearchAutoConfiguration {
         @ConditionalOnProperty(prefix = "axuu.featuresearch", name = "metadata-api-enabled", havingValue = "true", matchIfMissing = true)
         public FeatureSearchMetadataController featureSearchMetadataController(FeatureSearchMetadataService metadataService) {
             return new FeatureSearchMetadataController(metadataService);
+        }
+
+        private SqlSessionFactory resolveMetadataSqlSessionFactory(ListableBeanFactory beanFactory,
+                                                                   AxuuFeatureSearchProperties properties) {
+            Map<String, SqlSessionFactory> factories = beanFactory.getBeansOfType(SqlSessionFactory.class);
+            if (factories.isEmpty()) {
+                throw new IllegalStateException("未找到可用的 SqlSessionFactory，无法装配 axuu-featuresearch 元数据 Mapper");
+            }
+            String preferred = properties.getMetadataSqlSessionFactory();
+            if (preferred != null && !preferred.isBlank()) {
+                SqlSessionFactory hit = factories.get(preferred.trim());
+                if (hit == null) {
+                    throw new IllegalStateException("未找到指定的元数据 SqlSessionFactory Bean: " + preferred);
+                }
+                return hit;
+            }
+            if (factories.containsKey("sqlSessionFactory")) {
+                return factories.get("sqlSessionFactory");
+            }
+            return factories.values().iterator().next();
         }
 
         private <T> MapperFactoryBean<T> createMapperFactoryBean(Class<T> mapperInterface, SqlSessionFactory sqlSessionFactory) {

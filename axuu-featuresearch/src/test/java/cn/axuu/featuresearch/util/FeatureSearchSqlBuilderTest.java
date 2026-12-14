@@ -2,6 +2,7 @@ package cn.axuu.featuresearch.util;
 
 import cn.axuu.featuresearch.exception.InvalidFeatureSearchException;
 import cn.axuu.featuresearch.model.FeatureSearchNode;
+import cn.axuu.featuresearch.model.FieldMetadata;
 import cn.axuu.featuresearch.model.SqlBuildResult;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -146,5 +148,39 @@ class FeatureSearchSqlBuilderTest {
         assertThatThrownBy(() -> shallowBuilder.build(List.of(level1), "axuu_ds", Map.of()))
                 .isInstanceOf(InvalidFeatureSearchException.class)
                 .hasMessageContaining("嵌套层级");
+    }
+
+    @Test
+    void build_enforcesMaxInValuesAndFieldLevelOperators() {
+        FeatureSearchSqlBuilder strictBuilder = new FeatureSearchSqlBuilder(16, 100, 3, true, true);
+        Map<String, FieldMetadata> meta = Map.of(
+                "region", new FieldMetadata("region", Set.of("=", "!=", "IN", "NOT IN"))
+        );
+
+        // 1. 允许的操作符 IN 且数量 <= 3 -> 通过
+        FeatureSearchNode okNode = new FeatureSearchNode();
+        okNode.setColumn("region");
+        okNode.setOperator("IN");
+        okNode.setInputValue1(List.of("华东", "华南", "华北"));
+        SqlBuildResult okResult = strictBuilder.buildWithMetadata(List.of(okNode), "axuu_ds", meta, true, true);
+        assertThat(okResult.getWhereClause()).isEqualTo("(axuu_ds.region IN (?, ?, ?))");
+
+        // 2. IN 数量超过上限 3 -> 拦截
+        FeatureSearchNode tooManyIn = new FeatureSearchNode();
+        tooManyIn.setColumn("region");
+        tooManyIn.setOperator("IN");
+        tooManyIn.setInputValue1(List.of("华东", "华南", "华北", "西南"));
+        assertThatThrownBy(() -> strictBuilder.buildWithMetadata(List.of(tooManyIn), "axuu_ds", meta, true, true))
+                .isInstanceOf(InvalidFeatureSearchException.class)
+                .hasMessageContaining("元素数量超过上限");
+
+        // 3. 字段在白名单中，但使用了未授权的操作符 LIKE -> 拦截
+        FeatureSearchNode disallowedOp = new FeatureSearchNode();
+        disallowedOp.setColumn("region");
+        disallowedOp.setOperator("LIKE");
+        disallowedOp.setInputValue1("华");
+        assertThatThrownBy(() -> strictBuilder.buildWithMetadata(List.of(disallowedOp), "axuu_ds", meta, true, true))
+                .isInstanceOf(InvalidFeatureSearchException.class)
+                .hasMessageContaining("不允许使用操作符");
     }
 }

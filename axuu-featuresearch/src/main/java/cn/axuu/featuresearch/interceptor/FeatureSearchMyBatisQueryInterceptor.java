@@ -3,6 +3,7 @@ package cn.axuu.featuresearch.interceptor;
 import cn.axuu.featuresearch.abs.FeatureSearchThreadLocal;
 import cn.axuu.featuresearch.annotation.RequireComplex;
 import cn.axuu.featuresearch.model.FeatureSearchContext;
+import cn.axuu.featuresearch.model.FieldMetadata;
 import cn.axuu.featuresearch.model.SqlBuildResult;
 import cn.axuu.featuresearch.model.SqlBuildResult.BoundParam;
 import cn.axuu.featuresearch.service.FieldMappingResolver;
@@ -64,18 +65,27 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
     private final FeatureSearchSqlBuilder sqlBuilder;
     private final FieldMappingResolver fieldMappingResolver;
     private final boolean strictFieldWhitelist;
+    private final boolean strictFieldOperators;
     private final ConcurrentHashMap<String, Optional<RequireComplex>> annotationCache = new ConcurrentHashMap<>();
 
     public FeatureSearchMyBatisQueryInterceptor() {
-        this(new FeatureSearchSqlBuilder(), FieldMappingResolver.NOOP, false);
+        this(new FeatureSearchSqlBuilder(), FieldMappingResolver.NOOP, false, false);
     }
 
     public FeatureSearchMyBatisQueryInterceptor(FeatureSearchSqlBuilder sqlBuilder,
                                                 FieldMappingResolver fieldMappingResolver,
                                                 boolean strictFieldWhitelist) {
+        this(sqlBuilder, fieldMappingResolver, strictFieldWhitelist, false);
+    }
+
+    public FeatureSearchMyBatisQueryInterceptor(FeatureSearchSqlBuilder sqlBuilder,
+                                                FieldMappingResolver fieldMappingResolver,
+                                                boolean strictFieldWhitelist,
+                                                boolean strictFieldOperators) {
         this.sqlBuilder = sqlBuilder != null ? sqlBuilder : new FeatureSearchSqlBuilder();
         this.fieldMappingResolver = fieldMappingResolver != null ? fieldMappingResolver : FieldMappingResolver.NOOP;
         this.strictFieldWhitelist = strictFieldWhitelist;
+        this.strictFieldOperators = strictFieldOperators;
     }
 
     @Override
@@ -107,14 +117,16 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
 
         RequireComplex annotation = annotationOpt.get();
         String effectiveTableCode = StringUtils.defaultIfBlank(context.getTableCode(), annotation.tableCode());
-        Map<String, String> fieldMapping = resolveFieldMappingSafely(effectiveTableCode);
+        Map<String, FieldMetadata> fieldMetadata = resolveFieldMetadataSafely(effectiveTableCode);
         boolean enforceWhitelist = strictFieldWhitelist && StringUtils.isNotBlank(effectiveTableCode);
+        boolean enforceOperators = strictFieldOperators && StringUtils.isNotBlank(effectiveTableCode);
 
-        SqlBuildResult buildResult = sqlBuilder.build(
+        SqlBuildResult buildResult = sqlBuilder.buildWithMetadata(
                 context.getFeatureSearch(),
                 annotation.alias(),
-                fieldMapping,
-                enforceWhitelist
+                fieldMetadata,
+                enforceWhitelist,
+                enforceOperators
         );
         if (buildResult.isEmpty()) {
             return invocation.proceed();
@@ -135,7 +147,7 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private Map<String, String> resolveFieldMappingSafely(String tableCode) {
+    private Map<String, FieldMetadata> resolveFieldMetadataSafely(String tableCode) {
         if (StringUtils.isBlank(tableCode)) {
             return Collections.emptyMap();
         }
@@ -146,8 +158,8 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
             rawLocal.remove();
         }
         try {
-            Map<String, String> mapping = fieldMappingResolver.resolveFieldMapping(tableCode);
-            return mapping == null ? Collections.emptyMap() : mapping;
+            Map<String, FieldMetadata> metadata = fieldMappingResolver.resolveFieldMetadata(tableCode);
+            return metadata == null ? Collections.emptyMap() : metadata;
         } finally {
             if (savedPage != null) {
                 rawLocal.set(savedPage);

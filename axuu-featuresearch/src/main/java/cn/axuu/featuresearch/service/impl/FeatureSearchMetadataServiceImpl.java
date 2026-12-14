@@ -9,26 +9,36 @@ import cn.axuu.featuresearch.entity.FormFieldConfig;
 import cn.axuu.featuresearch.exception.InvalidFeatureSearchException;
 import cn.axuu.featuresearch.model.FormSchemaVO;
 import cn.axuu.featuresearch.service.FeatureSearchMetadataService;
+import cn.axuu.featuresearch.service.FieldMappingResolver;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Collections;
 import java.util.List;
 
 /**
- * 元数据管理默认实现（直接操作三张元数据表）。
+ * 元数据管理默认实现（直接操作三张元数据表，并在表单/字段变更时主动失效元数据缓存）。
  */
 public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataService {
 
     private final FormConfigMapper formConfigMapper;
     private final FormFieldConfigMapper formFieldConfigMapper;
     private final ConfigRecordMapper configRecordMapper;
+    private final FieldMappingResolver fieldMappingResolver;
 
     public FeatureSearchMetadataServiceImpl(FormConfigMapper formConfigMapper,
-                                         FormFieldConfigMapper formFieldConfigMapper,
-                                         ConfigRecordMapper configRecordMapper) {
+                                            FormFieldConfigMapper formFieldConfigMapper,
+                                            ConfigRecordMapper configRecordMapper) {
+        this(formConfigMapper, formFieldConfigMapper, configRecordMapper, FieldMappingResolver.NOOP);
+    }
+
+    public FeatureSearchMetadataServiceImpl(FormConfigMapper formConfigMapper,
+                                            FormFieldConfigMapper formFieldConfigMapper,
+                                            ConfigRecordMapper configRecordMapper,
+                                            FieldMappingResolver fieldMappingResolver) {
         this.formConfigMapper = formConfigMapper;
         this.formFieldConfigMapper = formFieldConfigMapper;
         this.configRecordMapper = configRecordMapper;
+        this.fieldMappingResolver = fieldMappingResolver != null ? fieldMappingResolver : FieldMappingResolver.NOOP;
     }
 
     @Override
@@ -55,6 +65,7 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
             form.setEnabled(1);
         }
         formConfigMapper.insert(form);
+        fieldMappingResolver.evict(form.getCode());
         return form;
     }
 
@@ -66,7 +77,12 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
         if (form.getEnabled() == null) {
             form.setEnabled(1);
         }
+        FormConfig before = formConfigMapper.selectByPrimaryKey(form.getId());
         formConfigMapper.updateByPrimaryKey(form);
+        if (before != null) {
+            fieldMappingResolver.evict(before.getCode());
+        }
+        fieldMappingResolver.evict(form.getCode());
         return formConfigMapper.selectByPrimaryKey(form.getId());
     }
 
@@ -75,9 +91,15 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
         if (id == null) {
             return;
         }
+        FormConfig before = formConfigMapper.selectByPrimaryKey(id);
         formFieldConfigMapper.deleteByMainId(id);
         configRecordMapper.deleteByMainId(id);
         formConfigMapper.deleteByPrimaryKey(id);
+        if (before != null) {
+            fieldMappingResolver.evict(before.getCode());
+        } else {
+            fieldMappingResolver.evictAll();
+        }
     }
 
     @Override
@@ -111,6 +133,7 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
             field.setEnabled(1);
         }
         formFieldConfigMapper.insert(field);
+        evictByMainId(field.getMainId());
         return field;
     }
 
@@ -123,13 +146,33 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
             field.setEnabled(1);
         }
         formFieldConfigMapper.updateByPrimaryKey(field);
+        evictByMainId(field.getMainId());
         return formFieldConfigMapper.selectByPrimaryKey(field.getId());
     }
 
     @Override
     public void deleteField(Integer id) {
         if (id != null) {
+            FormFieldConfig before = formFieldConfigMapper.selectByPrimaryKey(id);
             formFieldConfigMapper.deleteByPrimaryKey(id);
+            if (before != null) {
+                evictByMainId(before.getMainId());
+            } else {
+                fieldMappingResolver.evictAll();
+            }
+        }
+    }
+
+    private void evictByMainId(Integer mainId) {
+        if (mainId == null) {
+            fieldMappingResolver.evictAll();
+            return;
+        }
+        FormConfig form = formConfigMapper.selectByPrimaryKey(mainId);
+        if (form != null) {
+            fieldMappingResolver.evict(form.getCode());
+        } else {
+            fieldMappingResolver.evictAll();
         }
     }
 

@@ -29,7 +29,7 @@ public interface ConfigRecordMapper {
 
     @Insert("INSERT INTO axuu_config_record (main_id, name, catelog, data, is_default, owner) " +
             "VALUES (#{mainId}, #{name}, #{catelog}, #{data}, #{isDefault}, #{owner})")
-    @Options(useGeneratedKeys = true, keyProperty = "id")
+    @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insert(ConfigRecord record);
 
     @Update("UPDATE axuu_config_record SET main_id = #{mainId}, name = #{name}, catelog = #{catelog}, " +
