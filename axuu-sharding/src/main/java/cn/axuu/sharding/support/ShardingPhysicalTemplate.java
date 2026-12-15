@@ -1,5 +1,6 @@
 package cn.axuu.sharding.support;
 
+import cn.axuu.sharding.dialect.DatabaseDialect;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
@@ -22,13 +23,33 @@ public class ShardingPhysicalTemplate {
     private final ShardingRouter router;
     private final Map<String, DataSource> physicalDataSources;
     private final Map<String, JdbcTemplate> jdbcTemplates;
+    private final DatabaseDialect dialect;
 
     public ShardingPhysicalTemplate(ShardingRouter router, Map<String, DataSource> physicalDataSources) {
+        this(router, physicalDataSources, DatabaseDialect.MYSQL);
+    }
+
+    public ShardingPhysicalTemplate(ShardingRouter router,
+                                    Map<String, DataSource> physicalDataSources,
+                                    DatabaseDialect dialect) {
         this.router = router;
         this.physicalDataSources = Collections.unmodifiableMap(new LinkedHashMap<>(physicalDataSources));
         Map<String, JdbcTemplate> templates = new LinkedHashMap<>();
         physicalDataSources.forEach((name, ds) -> templates.put(name, new JdbcTemplate(ds)));
         this.jdbcTemplates = Collections.unmodifiableMap(templates);
+        this.dialect = dialect == null ? DatabaseDialect.MYSQL : dialect;
+    }
+
+    public DatabaseDialect getDialect() {
+        return dialect;
+    }
+
+    public String quote(String identifier) {
+        return dialect.quoteIdentifier(identifier);
+    }
+
+    public String appendPagination(String baseSelectSql, long offset, int limit) {
+        return dialect.appendPagination(baseSelectSql, offset, limit);
     }
 
     public ShardingRouter getRouter() {

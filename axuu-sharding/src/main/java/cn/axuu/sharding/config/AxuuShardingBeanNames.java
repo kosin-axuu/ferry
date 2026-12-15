@@ -15,6 +15,9 @@ public final class AxuuShardingBeanNames {
     public static final String TRANSACTION_MANAGER = "axuuShardingTransactionManager";
     public static final String ROUTER = "axuuShardingRouter";
     public static final String PHYSICAL_TEMPLATE = "axuuShardingPhysicalTemplate";
+    public static final String DATABASE_DIALECT = "axuuShardingDatabaseDialect";
+    public static final String GRAY_ROUTING_MANAGER = "axuuShardingGrayRoutingManager";
+    public static final String ROUTING_DATA_SOURCE = "axuuShardingRoutingDataSource";
 
     private AxuuShardingBeanNames() {
     }

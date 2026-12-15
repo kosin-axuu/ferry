@@ -5,8 +5,11 @@ import cn.axuu.sharding.algorithm.Murmur3SlotDatabaseShardingAlgorithm;
 import cn.axuu.sharding.algorithm.Murmur3SlotTableShardingAlgorithm;
 import cn.axuu.sharding.algorithm.SlotShardingCalculator;
 import cn.axuu.sharding.config.AxuuShardingProperties;
+import cn.axuu.sharding.dialect.DatabaseDialect;
+import cn.axuu.sharding.gray.GrayRoutingManager;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.SQLExceptionOverride;
 import org.apache.shardingsphere.driver.api.ShardingSphereDataSourceFactory;
 import org.apache.shardingsphere.infra.config.algorithm.AlgorithmConfiguration;
 import org.apache.shardingsphere.sharding.api.config.ShardingRuleConfiguration;
@@ -17,6 +20,7 @@ import org.apache.shardingsphere.sharding.api.config.strategy.sharding.StandardS
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -36,6 +40,55 @@ public final class AxuuShardingFactory {
     }
 
     /**
+     * 识别当前分片集群的数据库方言（优先读 {@code axuu.sharding.database-type}，否则按首个数据源的 jdbcUrl 自动识别）。
+     */
+    public static DatabaseDialect resolveDialect(AxuuShardingProperties properties) {
+        if (properties == null) {
+            return DatabaseDialect.MYSQL;
+        }
+        String firstUrl = properties.getDatasources().values().stream()
+                .map(AxuuShardingProperties.DataSourceProps::getJdbcUrl)
+                .filter(url -> !isBlank(url))
+                .findFirst()
+                .orElse(null);
+        return DatabaseDialect.resolve(properties.getDatabaseType(), firstUrl);
+    }
+
+    /**
+     * 构建单个物理 HikariDataSource（自动按 JDBC URL 推导驱动类并挂载 {@code SQLExceptionOverride}）。
+     */
+    public static DataSource createHikariDataSource(String name,
+                                                    AxuuShardingProperties.DataSourceProps cfg,
+                                                    String explicitDatabaseType) {
+        if (cfg == null || isBlank(cfg.getJdbcUrl())) {
+            throw new IllegalStateException("数据源 [" + name + "] 缺少 jdbcUrl 配置");
+        }
+        DatabaseDialect dialect = DatabaseDialect.resolve(explicitDatabaseType, cfg.getJdbcUrl());
+        HikariConfig hc = new HikariConfig();
+        hc.setJdbcUrl(cfg.getJdbcUrl());
+        if (!isBlank(cfg.getUsername())) {
+            hc.setUsername(cfg.getUsername());
+        }
+        if (cfg.getPassword() != null) {
+            hc.setPassword(cfg.getPassword());
+        }
+        String driver = !isBlank(cfg.getDriverClassName())
+                ? cfg.getDriverClassName().trim()
+                : dialect.getDefaultDriverClassName();
+        hc.setDriverClassName(driver);
+        hc.setMaximumPoolSize(cfg.getMaximumPoolSize());
+        hc.setMinimumIdle(cfg.getMinimumIdle());
+        hc.setConnectionTimeout(cfg.getConnectionTimeoutMs());
+        hc.setPoolName(!isBlank(cfg.getPoolName()) ? cfg.getPoolName() : "axuu-shard-" + name);
+        // ShardingSphere 5.4.0 初始化 CachedDatabaseMetaData 时会探测 getRowIdLifetime()，
+        // PostgreSQL / SQL Server / Oracle 等驱动会抛出 SQLFeatureNotSupportedException (SQLSTATE 0A000)。
+        // ShardingSphere 内部已捕获该异常，但 HikariCP 默认会把 0A000 当作断连并刷大段 WARN + 驱逐连接，
+        // 通过 SQLExceptionOverride 声明 DO_NOT_EVICT 消除误判。
+        hc.setExceptionOverrideClassName(UnsupportedFeatureNoEvictOverride.class.getName());
+        return new HikariDataSource(hc);
+    }
+
+    /**
      * 根据配置构建所有底层物理数据源（HikariCP）。
      */
     public static Map<String, DataSource> createPhysicalDataSources(AxuuShardingProperties properties) {
@@ -43,28 +96,50 @@ public final class AxuuShardingFactory {
             throw new IllegalStateException("必须至少配置一个物理分片数据源（axuu.sharding.datasources.*）");
         }
         Map<String, DataSource> map = new LinkedHashMap<>();
-        properties.getDatasources().forEach((name, cfg) -> {
-            if (isBlank(cfg.getJdbcUrl())) {
-                throw new IllegalStateException("分片数据源 [" + name + "] 缺少 jdbcUrl 配置");
-            }
-            HikariConfig hc = new HikariConfig();
-            hc.setJdbcUrl(cfg.getJdbcUrl());
-            if (!isBlank(cfg.getUsername())) {
-                hc.setUsername(cfg.getUsername());
-            }
-            if (cfg.getPassword() != null) {
-                hc.setPassword(cfg.getPassword());
-            }
-            if (!isBlank(cfg.getDriverClassName())) {
-                hc.setDriverClassName(cfg.getDriverClassName());
-            }
-            hc.setMaximumPoolSize(cfg.getMaximumPoolSize());
-            hc.setMinimumIdle(cfg.getMinimumIdle());
-            hc.setConnectionTimeout(cfg.getConnectionTimeoutMs());
-            hc.setPoolName(!isBlank(cfg.getPoolName()) ? cfg.getPoolName() : "axuu-shard-" + name);
-            map.put(name, new HikariDataSource(hc));
-        });
+        properties.getDatasources().forEach((name, cfg) ->
+                map.put(name, createHikariDataSource(name, cfg, properties.getDatabaseType())));
         return map;
+    }
+
+    /**
+     * 根据配置构建运行时可热更新的 {@link GrayRoutingManager}（支持纯 Java 编程式使用）。
+     */
+    public static GrayRoutingManager createGrayRoutingManager(AxuuShardingProperties properties) {
+        if (properties == null) {
+            return new GrayRoutingManager();
+        }
+        AxuuShardingProperties.GrayProps gray = properties.getGray();
+        GrayRoutingManager.GrayTableRule defaultRule = toGrayTableRule(gray == null ? null : gray.getDefaultRule());
+        GrayRoutingManager manager = new GrayRoutingManager(defaultRule);
+
+        properties.getTables().forEach((logicTable, rule) -> {
+            if (rule != null && !isBlank(rule.getShardingColumn())) {
+                manager.registerTableShardingColumn(logicTable, rule.getShardingColumn());
+            }
+        });
+        if (gray != null && gray.getTables() != null) {
+            gray.getTables().forEach((logicTable, tableProps) ->
+                    manager.updateTableRule(logicTable, toGrayTableRule(tableProps)));
+        }
+        return manager;
+    }
+
+    private static GrayRoutingManager.GrayTableRule toGrayTableRule(AxuuShardingProperties.GrayTableProps props) {
+        if (props == null) {
+            return GrayRoutingManager.GrayTableRule.shardingOnly();
+        }
+        return new GrayRoutingManager.GrayTableRule(
+                props.getReadRoute(),
+                props.getWriteRoute(),
+                props.getSelectRoute(),
+                props.getInsertRoute(),
+                props.getUpdateRoute(),
+                props.getDeleteRoute(),
+                props.getGrayPercent(),
+                props.getWhitelist(),
+                props.getBlacklist(),
+                props.isDualWriteFailFast()
+        );
     }
 
     /**
@@ -173,5 +248,21 @@ public final class AxuuShardingFactory {
 
     private static boolean isBlank(String text) {
         return text == null || text.isBlank();
+    }
+
+    /**
+     * 防止 HikariCP 把 JDBC 驱动的 {@link SQLFeatureNotSupportedException}（如 PostgreSQL {@code 0A000}）
+     * 误判为连接损坏而打印大量 WARN 并驱逐正常连接。
+     */
+    public static final class UnsupportedFeatureNoEvictOverride implements SQLExceptionOverride {
+
+        @java.lang.Override
+        public Override adjudicate(SQLException sqlException) {
+            if (sqlException instanceof SQLFeatureNotSupportedException
+                    || "0A000".equals(sqlException.getSQLState())) {
+                return Override.DO_NOT_EVICT;
+            }
+            return Override.CONTINUE_EVICT;
+        }
     }
 }

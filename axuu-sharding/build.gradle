@@ -34,6 +34,8 @@ dependencies {
     api libs.mybatis
     runtimeOnly libs.jaxb.impl.legacy
     runtimeOnly libs.jaxb.core.legacy
+    // ShardingSphere 5.4.0 Standalone 模式默认使用 JDBCRepository (H2 内存库) 存放元数据，运行时必须提供 org.h2.Driver
+    runtimeOnly libs.h2
 
     // 宿主可选依赖（compileOnly）：不绑死 Spring Boot 版本，兼容纯 Java、Spring Boot 3.x 与 Spring Boot 4.x
     compileOnly libs.snakeyaml
@@ -51,7 +53,6 @@ dependencies {
     testImplementation libs.mybatis.spring
     testImplementation libs.hikaricp
     testImplementation libs.aspectjweaver
-    testRuntimeOnly libs.h2
     testRuntimeOnly libs.junit.platform.launcher
 }
 
