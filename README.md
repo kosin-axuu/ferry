@@ -203,6 +203,55 @@ Boot 4 默认改用 Jackson 3（`tools.jackson`）。凡是用 `com.fasterxml.ja
 
 ---
 
+## 版本升级与 Maven Central 发布指南
+
+本仓库通过 `com.vanniktech.maven.publish` 插件将 3 个库模块（`cn.axuu:axuu-file`、`cn.axuu:axuu-sharding`、`cn.axuu:axuu-featuresearch`）聚合发布到 **Sonatype Central Portal（Maven Central）**。
+
+### 1. 本机前置凭据（仅一次配置，绝不入库）
+
+在当前操作系统的用户目录 `~/.gradle/gradle.properties`（Windows 为 `C:\Users\<用户名>\.gradle\gradle.properties`）中维护以下凭据：
+
+```properties
+mavenCentralUsername=<Central Portal User Token 用户名>
+mavenCentralPassword=<Central Portal User Token 密码>
+signingInMemoryKeyId=<GPG 短 KeyId，8 位>
+signingInMemoryKeyPassword=<GPG 私钥口令>
+signingInMemoryKey=<ASCII Armor 导出的 GPG 私钥，换行用 \n 转义为单行>
+```
+
+> **安全注意**：`~/.gradle/gradle.properties` 仅存在于本机用户目录，严禁拷贝进仓库或提交到 Git；公钥需提前上传至 `hkps://keyserver.ubuntu.com` 与 `hkps://keys.openpgp.org`。
+
+### 2. 升级发版注意事项
+
+- **正式版本不可覆盖**：Maven Central 对已发布的正式版本号（如 `1.0.0`）永久不可变，任何修复（包括升级传递依赖消除 CVE）都必须递增版本号（遵循语义化版本，如 `1.0.0` → `1.0.1`）。
+- **勿发 `-SNAPSHOT` 到正式通道**：`publishAndReleaseToMavenCentral` 仅用于正式版本；本地联调请使用 `publishToMavenLocal`。
+- **只发库模块，不发示例模块**：仅应用了 `com.vanniktech.maven.publish` 的 3 个库模块会被发布，`*-example` 模块不会被上传。
+- **同步延迟**：Central Portal 校验通过并显示 `Deployment is being published to Maven Central` 后，全球中央仓库与国内镜像通常需要 **10–30 分钟**完成同步；本机可先通过 `publishToMavenLocal` 立即联调。
+- **消费端同步升级**：发布新版本后，记得把下游项目（如 `SentenceCraft-Server/build.gradle`）的坐标版本一并升至新版本号。
+
+### 3. 标准升级发布命令
+
+```powershell
+# 1. 修改根 build.gradle 中 allprojects.version（如 1.0.0 -> 1.0.1）
+
+# 2. 跑通测试与本地发布预检（校验编译、Javadoc、Sources 与 GPG 签名）
+.\gradlew.bat :axuu-sharding:test :axuu-featuresearch:test --no-daemon
+.\gradlew.bat :axuu-file:publishToMavenLocal :axuu-sharding:publishToMavenLocal :axuu-featuresearch:publishToMavenLocal --no-daemon
+
+# 3. 正式上传并自动发布到 Maven Central（3 个库模块自动合并为同一个 Deployment）
+.\gradlew.bat publishAndReleaseToMavenCentral --no-daemon
+
+# 4. 提交版本改动并打 Git Tag 推送
+git add .
+git commit -m "chore(release): release v1.0.1"
+git tag v1.0.1
+git push origin master --tags
+```
+
+> 若只需单独发布某一个模块（例如只发 `axuu-sharding`），可执行 `.\gradlew.bat :axuu-sharding:publishAndReleaseToMavenCentral --no-daemon`。
+
+---
+
 ## 目录结构
 
 ```

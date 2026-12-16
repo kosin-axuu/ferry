@@ -31,6 +31,8 @@ dependencies {
     runtimeOnly libs.jaxb.core.legacy
     // ShardingSphere 5.4.0 Standalone 模式默认使用 JDBCRepository (H2 内存库) 存放元数据，运行时必须提供 org.h2.Driver
     runtimeOnly libs.h2
+    // 显式升级 ShardingSphere 5.4.0 传递引入的旧版 Guava，修复 CVE-2020-8908 / CVE-2023-2976 / CVE-2026-102554 / CVE-2026-118042
+    implementation libs.guava
 
     // 宿主可选依赖（compileOnly）：不绑死 Spring Boot 版本，兼容纯 Java、Spring Boot 3.x 与 Spring Boot 4.x
     compileOnly libs.snakeyaml
