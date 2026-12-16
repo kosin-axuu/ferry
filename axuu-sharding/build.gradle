@@ -20,19 +20,20 @@ configurations.matching { it.name.startsWith('test') }.configureEach {
 }
 
 dependencies {
-    // 核心运行时依赖：ShardingSphere-JDBC 5.4.0 + 原生 MyBatis + JAXB 2.3 运行时
+    // 核心运行时依赖：ShardingSphere-JDBC 5.4.0 + 原生 MyBatis + 安全版本 Guava / H2 + JAXB 2.3 运行时
     api(libs.shardingsphere.jdbc.core) {
         exclude group: 'ch.qos.logback', module: 'logback-classic'
         exclude group: 'org.yaml', module: 'snakeyaml'
         exclude group: 'com.h2database', module: 'h2'
+        exclude group: 'com.google.guava', module: 'guava'
     }
+    // 显式以 api 暴露新版 Guava，确保下游 compileClasspath 与 runtimeClasspath 均使用 33.8.0-jre（彻底消除 4 个 CVE）
+    api libs.guava
     api libs.mybatis
     runtimeOnly libs.jaxb.impl.legacy
     runtimeOnly libs.jaxb.core.legacy
     // ShardingSphere 5.4.0 Standalone 模式默认使用 JDBCRepository (H2 内存库) 存放元数据，运行时必须提供 org.h2.Driver
     runtimeOnly libs.h2
-    // 显式升级 ShardingSphere 5.4.0 传递引入的旧版 Guava，修复 CVE-2020-8908 / CVE-2023-2976 / CVE-2026-102554 / CVE-2026-118042
-    implementation libs.guava
 
     // 宿主可选依赖（compileOnly）：不绑死 Spring Boot 版本，兼容纯 Java、Spring Boot 3.x 与 Spring Boot 4.x
     compileOnly libs.snakeyaml
