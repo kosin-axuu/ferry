@@ -52,9 +52,10 @@ axuu-file-example-web  ──HTTP──▶  axuu-file-example        ──proje
 ### 构建全部
 
 ```bash
-gradlew.bat build                             # 编译 + 测试 + 打包全部模块
-gradlew.bat verifyAll                         # 加上 axuu-file 端到端验证与 axuu-sharding 2库20表离线测试
-gradlew.bat :axuu-sharding:publishToMavenLocal # 发布 cn.axuu:axuu-sharding 到本地 ~/.m2
+gradlew.bat build                                 # 编译 + 测试 + 打包全部模块
+gradlew.bat verifyAll                             # 加上 axuu-file 端到端验证与 axuu-sharding 2库20表离线测试
+gradlew.bat publishToMavenLocal                   # 发布 3 个库模块到本地 ~/.m2
+gradlew.bat publishAndReleaseToMavenCentral       # 发布正式版到 Maven Central（需在 ~/.gradle/gradle.properties 配置 Central Portal 与 GPG 签名）
 ```
 
 ### 跑后端
@@ -207,7 +208,7 @@ Boot 4 默认改用 Jackson 3（`tools.jackson`）。凡是用 `com.fasterxml.ja
 ```
 ferry/
 ├── settings.gradle            模块清单（名字必须与目录同名）
-├── build.gradle               公共约定 + verifyAll 聚合任务 + Nexus 发布仓库
+├── build.gradle               公共约定 + verifyAll 聚合任务 + Maven Central 发布配置（com.vanniktech.maven.publish）
 ├── gradle.properties          JVM 参数、并行、构建缓存
 ├── gradle/
 │   ├── libs.versions.toml     全仓库唯一的版本来源

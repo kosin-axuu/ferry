@@ -26,6 +26,7 @@ h2 = "2.2.224"
 hutool = "5.8.48"
 commonsLang3 = "3.22.0"
 commonsIo = "2.22.0"
+vanniktechMavenPublish = "0.36.0"
 
 [libraries]
 # --- Spring Boot 家族（版本由 BOM 统管，这里只声明坐标） ---
@@ -67,3 +68,4 @@ mysql-connector-j = { module = "com.mysql:mysql-connector-j" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
+vanniktech-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktechMavenPublish" }
