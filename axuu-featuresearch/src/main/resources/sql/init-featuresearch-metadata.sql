@@ -1,4 +1,4 @@
--- axuu-featuresearch 高级搜索三张元数据配置表标准 DDL（兼容 MySQL 8+ / H2）
+-- axuu-featuresearch 高级搜索四张元数据配置表标准 DDL（兼容 MySQL 8+ / H2，不建物理外键，均按 ID 逻辑关联）
 
 -- 1. 表单配置表：定义前端哪些列表/页面开启高级搜索
 CREATE TABLE IF NOT EXISTS axuu_form_config (
@@ -39,3 +39,16 @@ CREATE TABLE IF NOT EXISTS axuu_config_record (
 );
 
 CREATE INDEX IF NOT EXISTS idx_axuu_record_main ON axuu_config_record (main_id, catelog);
+
+-- 4. 表单字段值选项映射表：维护枚举/字典字段的「实际值 -> 展示汉字」映射（逻辑关联 axuu_form_field_config.id，不建外键）
+CREATE TABLE IF NOT EXISTS axuu_form_field_option (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    field_id     INT          NOT NULL,
+    option_value VARCHAR(128) NOT NULL,
+    option_label VARCHAR(128) NOT NULL,
+    sort_order   INT          NOT NULL DEFAULT 0,
+    enabled      INT          NOT NULL DEFAULT 1,
+    CONSTRAINT uk_axuu_field_opt UNIQUE (field_id, option_value)
+);
+
+CREATE INDEX IF NOT EXISTS idx_axuu_opt_field ON axuu_form_field_option (field_id);

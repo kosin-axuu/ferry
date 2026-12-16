@@ -2,8 +2,10 @@ package cn.axuu.featuresearch.service.impl;
 
 import cn.axuu.featuresearch.dao.FormConfigMapper;
 import cn.axuu.featuresearch.dao.FormFieldConfigMapper;
+import cn.axuu.featuresearch.dao.FormFieldOptionMapper;
 import cn.axuu.featuresearch.entity.FormConfig;
 import cn.axuu.featuresearch.entity.FormFieldConfig;
+import cn.axuu.featuresearch.entity.FormFieldOption;
 import cn.axuu.featuresearch.model.FieldMetadata;
 import cn.axuu.featuresearch.service.FieldMappingResolver;
 import org.apache.commons.lang3.StringUtils;
@@ -32,6 +34,7 @@ public class DatabaseFieldMappingResolver implements FieldMappingResolver {
 
     private final FormConfigMapper formConfigMapper;
     private final FormFieldConfigMapper formFieldConfigMapper;
+    private final FormFieldOptionMapper formFieldOptionMapper;
     private final boolean strictFieldWhitelist;
     private final long cacheTtlMillis;
     private final ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
@@ -39,15 +42,24 @@ public class DatabaseFieldMappingResolver implements FieldMappingResolver {
     public DatabaseFieldMappingResolver(FormConfigMapper formConfigMapper,
                                         FormFieldConfigMapper formFieldConfigMapper,
                                         boolean strictFieldWhitelist) {
-        this(formConfigMapper, formFieldConfigMapper, strictFieldWhitelist, DEFAULT_CACHE_TTL_SECONDS);
+        this(formConfigMapper, formFieldConfigMapper, null, strictFieldWhitelist, DEFAULT_CACHE_TTL_SECONDS);
     }
 
     public DatabaseFieldMappingResolver(FormConfigMapper formConfigMapper,
                                         FormFieldConfigMapper formFieldConfigMapper,
                                         boolean strictFieldWhitelist,
                                         long cacheTtlSeconds) {
+        this(formConfigMapper, formFieldConfigMapper, null, strictFieldWhitelist, cacheTtlSeconds);
+    }
+
+    public DatabaseFieldMappingResolver(FormConfigMapper formConfigMapper,
+                                        FormFieldConfigMapper formFieldConfigMapper,
+                                        FormFieldOptionMapper formFieldOptionMapper,
+                                        boolean strictFieldWhitelist,
+                                        long cacheTtlSeconds) {
         this.formConfigMapper = formConfigMapper;
         this.formFieldConfigMapper = formFieldConfigMapper;
+        this.formFieldOptionMapper = formFieldOptionMapper;
         this.strictFieldWhitelist = strictFieldWhitelist;
         this.cacheTtlMillis = cacheTtlSeconds > 0 ? cacheTtlSeconds * 1000L : 0L;
     }
@@ -104,12 +116,16 @@ public class DatabaseFieldMappingResolver implements FieldMappingResolver {
             if (fields == null || fields.isEmpty()) {
                 return Collections.emptyMap();
             }
+            Map<Integer, Map<String, String>> labelToValueByField = loadLabelToValueMap(form.getId());
             Map<String, FieldMetadata> mapping = new LinkedHashMap<>();
             for (FormFieldConfig field : fields) {
                 if (StringUtils.isNotBlank(field.getAttrCode())) {
                     String dbCol = field.getAttrCode().trim();
                     Set<String> allowedOps = parseAllowedOperators(field.getOperators());
-                    FieldMetadata meta = new FieldMetadata(dbCol, field.getDataType(), allowedOps);
+                    Map<String, String> labelToValue = field.getId() != null
+                            ? labelToValueByField.getOrDefault(field.getId(), Collections.emptyMap())
+                            : Collections.emptyMap();
+                    FieldMetadata meta = new FieldMetadata(dbCol, field.getDataType(), allowedOps, labelToValue);
                     mapping.put(dbCol, meta);
                     if (StringUtils.isNotBlank(field.getAttrShowCode())) {
                         mapping.put(field.getAttrShowCode().trim(), meta);
@@ -122,6 +138,32 @@ public class DatabaseFieldMappingResolver implements FieldMappingResolver {
                 throw new IllegalStateException("严格白名单模式下读取高级搜索元数据表失败: " + e.getMessage(), e);
             }
             log.debug("读取高级搜索元数据表失败，回退默认字段转换: {}", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    private Map<Integer, Map<String, String>> loadLabelToValueMap(Integer mainId) {
+        if (formFieldOptionMapper == null || mainId == null) {
+            return Collections.emptyMap();
+        }
+        try {
+            List<FormFieldOption> options = formFieldOptionMapper.selectEnabledByMainId(mainId);
+            if (options == null || options.isEmpty()) {
+                return Collections.emptyMap();
+            }
+            Map<Integer, Map<String, String>> grouped = new LinkedHashMap<>();
+            for (FormFieldOption opt : options) {
+                if (opt.getFieldId() != null
+                        && StringUtils.isNotBlank(opt.getOptionLabel())
+                        && StringUtils.isNotBlank(opt.getOptionValue())) {
+                    grouped.computeIfAbsent(opt.getFieldId(), k -> new LinkedHashMap<>())
+                            .put(opt.getOptionLabel().trim(), opt.getOptionValue().trim());
+                }
+            }
+            return grouped;
+        } catch (Exception e) {
+            // 兼容尚未建 axuu_form_field_option 表的旧接入方
+            log.debug("读取 axuu_form_field_option 失败，跳过字段中文标签映射: {}", e.getMessage());
             return Collections.emptyMap();
         }
     }

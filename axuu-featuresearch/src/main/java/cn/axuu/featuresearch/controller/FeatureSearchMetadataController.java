@@ -3,6 +3,7 @@ package cn.axuu.featuresearch.controller;
 import cn.axuu.featuresearch.entity.ConfigRecord;
 import cn.axuu.featuresearch.entity.FormConfig;
 import cn.axuu.featuresearch.entity.FormFieldConfig;
+import cn.axuu.featuresearch.entity.FormFieldOption;
 import cn.axuu.featuresearch.model.FormSchemaVO;
 import cn.axuu.featuresearch.service.FeatureSearchMetadataService;
 import org.springframework.http.ResponseEntity;
@@ -92,6 +93,36 @@ public class FeatureSearchMetadataController {
     @DeleteMapping("/fields/{id}")
     public Map<String, Object> deleteField(@PathVariable("id") Integer id) {
         metadataService.deleteField(id);
+        return Map.of("deleted", true, "id", id);
+    }
+
+    // ==================== 字段值选项映射 ====================
+
+    @GetMapping("/fields/{fieldId}/options")
+    public List<FormFieldOption> listOptions(@PathVariable("fieldId") Integer fieldId) {
+        return metadataService.listOptions(fieldId);
+    }
+
+    @PostMapping("/options")
+    public FormFieldOption createOption(@RequestBody FormFieldOption option) {
+        return metadataService.createOption(option);
+    }
+
+    @PutMapping("/options/{id}")
+    public FormFieldOption updateOption(@PathVariable("id") Integer id, @RequestBody FormFieldOption option) {
+        option.setId(id);
+        return metadataService.updateOption(option);
+    }
+
+    @PutMapping("/fields/{fieldId}/options")
+    public List<FormFieldOption> replaceFieldOptions(@PathVariable("fieldId") Integer fieldId,
+                                                     @RequestBody List<FormFieldOption> options) {
+        return metadataService.replaceFieldOptions(fieldId, options);
+    }
+
+    @DeleteMapping("/options/{id}")
+    public Map<String, Object> deleteOption(@PathVariable("id") Integer id) {
+        metadataService.deleteOption(id);
         return Map.of("deleted", true, "id", id);
     }
 

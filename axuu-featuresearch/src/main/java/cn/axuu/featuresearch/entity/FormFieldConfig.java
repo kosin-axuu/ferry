@@ -1,5 +1,6 @@
 package cn.axuu.featuresearch.entity;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -59,6 +60,11 @@ public class FormFieldConfig {
      * 是否启用（1:启用; 0:禁用）。
      */
     private Integer enabled;
+
+    /**
+     * 字段值选项映射清单（非持久化聚合字段，由 Schema / 字段查询按 {@code axuu_form_field_option} 装配）。
+     */
+    private List<FormFieldOption> options;
 
     public Integer getId() {
         return id;
@@ -138,6 +144,14 @@ public class FormFieldConfig {
 
     public void setEnabled(Integer enabled) {
         this.enabled = enabled;
+    }
+
+    public List<FormFieldOption> getOptions() {
+        return options;
+    }
+
+    public void setOptions(List<FormFieldOption> options) {
+        this.options = options;
     }
 
     @Override

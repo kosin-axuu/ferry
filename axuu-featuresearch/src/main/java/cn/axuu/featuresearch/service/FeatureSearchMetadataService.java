@@ -3,6 +3,7 @@ package cn.axuu.featuresearch.service;
 import cn.axuu.featuresearch.entity.ConfigRecord;
 import cn.axuu.featuresearch.entity.FormConfig;
 import cn.axuu.featuresearch.entity.FormFieldConfig;
+import cn.axuu.featuresearch.entity.FormFieldOption;
 import cn.axuu.featuresearch.model.FormSchemaVO;
 
 import java.util.List;
@@ -33,6 +34,20 @@ public interface FeatureSearchMetadataService {
     FormFieldConfig updateField(FormFieldConfig field);
 
     void deleteField(Integer id);
+
+    // --- 字段值选项映射 ---
+    List<FormFieldOption> listOptions(Integer fieldId);
+
+    FormFieldOption createOption(FormFieldOption option);
+
+    FormFieldOption updateOption(FormFieldOption option);
+
+    void deleteOption(Integer id);
+
+    /**
+     * 幂等全量替换某个字段下的所有选项映射（常用于启动初始化同步字典或套餐）。
+     */
+    List<FormFieldOption> replaceFieldOptions(Integer fieldId, List<FormFieldOption> options);
 
     // --- 配置记录 ---
     List<ConfigRecord> listRecords(Integer mainId, Integer catelog);

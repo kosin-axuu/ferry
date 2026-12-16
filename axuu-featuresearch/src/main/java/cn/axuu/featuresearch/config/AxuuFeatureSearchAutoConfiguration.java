@@ -4,6 +4,7 @@ import cn.axuu.featuresearch.controller.FeatureSearchMetadataController;
 import cn.axuu.featuresearch.dao.ConfigRecordMapper;
 import cn.axuu.featuresearch.dao.FormConfigMapper;
 import cn.axuu.featuresearch.dao.FormFieldConfigMapper;
+import cn.axuu.featuresearch.dao.FormFieldOptionMapper;
 import cn.axuu.featuresearch.filter.RequestCachingFilter;
 import cn.axuu.featuresearch.interceptor.FeatureSearchHandlerInterceptor;
 import cn.axuu.featuresearch.interceptor.FeatureSearchMyBatisQueryInterceptor;
@@ -256,6 +257,13 @@ public class AxuuFeatureSearchAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
+        public MapperFactoryBean<FormFieldOptionMapper> axuuFormFieldOptionMapper(ListableBeanFactory beanFactory,
+                                                                                  AxuuFeatureSearchProperties properties) {
+            return createMapperFactoryBean(FormFieldOptionMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
         public MapperFactoryBean<ConfigRecordMapper> axuuConfigRecordMapper(ListableBeanFactory beanFactory,
                                                                             AxuuFeatureSearchProperties properties) {
             return createMapperFactoryBean(ConfigRecordMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
@@ -265,10 +273,12 @@ public class AxuuFeatureSearchAutoConfiguration {
         @ConditionalOnMissingBean
         public FieldMappingResolver databaseFieldMappingResolver(FormConfigMapper formConfigMapper,
                                                                  FormFieldConfigMapper formFieldConfigMapper,
+                                                                 FormFieldOptionMapper formFieldOptionMapper,
                                                                  AxuuFeatureSearchProperties properties) {
             return new DatabaseFieldMappingResolver(
                     formConfigMapper,
                     formFieldConfigMapper,
+                    formFieldOptionMapper,
                     properties.isStrictFieldWhitelist(),
                     properties.getMetadataCacheTtlSeconds()
             );
@@ -278,11 +288,13 @@ public class AxuuFeatureSearchAutoConfiguration {
         @ConditionalOnMissingBean
         public FeatureSearchMetadataService featureSearchMetadataService(FormConfigMapper formConfigMapper,
                                                                          FormFieldConfigMapper formFieldConfigMapper,
+                                                                         FormFieldOptionMapper formFieldOptionMapper,
                                                                          ConfigRecordMapper configRecordMapper,
                                                                          ObjectProvider<FieldMappingResolver> resolverProvider) {
             return new FeatureSearchMetadataServiceImpl(
                     formConfigMapper,
                     formFieldConfigMapper,
+                    formFieldOptionMapper,
                     configRecordMapper,
                     resolverProvider.getIfAvailable(() -> FieldMappingResolver.NOOP)
             );

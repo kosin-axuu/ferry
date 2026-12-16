@@ -3,40 +3,59 @@ package cn.axuu.featuresearch.service.impl;
 import cn.axuu.featuresearch.dao.ConfigRecordMapper;
 import cn.axuu.featuresearch.dao.FormConfigMapper;
 import cn.axuu.featuresearch.dao.FormFieldConfigMapper;
+import cn.axuu.featuresearch.dao.FormFieldOptionMapper;
 import cn.axuu.featuresearch.entity.ConfigRecord;
 import cn.axuu.featuresearch.entity.FormConfig;
 import cn.axuu.featuresearch.entity.FormFieldConfig;
+import cn.axuu.featuresearch.entity.FormFieldOption;
 import cn.axuu.featuresearch.exception.InvalidFeatureSearchException;
 import cn.axuu.featuresearch.model.FormSchemaVO;
 import cn.axuu.featuresearch.service.FeatureSearchMetadataService;
 import cn.axuu.featuresearch.service.FieldMappingResolver;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 元数据管理默认实现（直接操作三张元数据表，并在表单/字段变更时主动失效元数据缓存）。
  */
 public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataService {
 
+    private static final Logger log = LoggerFactory.getLogger(FeatureSearchMetadataServiceImpl.class);
+
     private final FormConfigMapper formConfigMapper;
     private final FormFieldConfigMapper formFieldConfigMapper;
+    private final FormFieldOptionMapper formFieldOptionMapper;
     private final ConfigRecordMapper configRecordMapper;
     private final FieldMappingResolver fieldMappingResolver;
 
     public FeatureSearchMetadataServiceImpl(FormConfigMapper formConfigMapper,
                                             FormFieldConfigMapper formFieldConfigMapper,
                                             ConfigRecordMapper configRecordMapper) {
-        this(formConfigMapper, formFieldConfigMapper, configRecordMapper, FieldMappingResolver.NOOP);
+        this(formConfigMapper, formFieldConfigMapper, null, configRecordMapper, FieldMappingResolver.NOOP);
     }
 
     public FeatureSearchMetadataServiceImpl(FormConfigMapper formConfigMapper,
                                             FormFieldConfigMapper formFieldConfigMapper,
                                             ConfigRecordMapper configRecordMapper,
                                             FieldMappingResolver fieldMappingResolver) {
+        this(formConfigMapper, formFieldConfigMapper, null, configRecordMapper, fieldMappingResolver);
+    }
+
+    public FeatureSearchMetadataServiceImpl(FormConfigMapper formConfigMapper,
+                                            FormFieldConfigMapper formFieldConfigMapper,
+                                            FormFieldOptionMapper formFieldOptionMapper,
+                                            ConfigRecordMapper configRecordMapper,
+                                            FieldMappingResolver fieldMappingResolver) {
         this.formConfigMapper = formConfigMapper;
         this.formFieldConfigMapper = formFieldConfigMapper;
+        this.formFieldOptionMapper = formFieldOptionMapper;
         this.configRecordMapper = configRecordMapper;
         this.fieldMappingResolver = fieldMappingResolver != null ? fieldMappingResolver : FieldMappingResolver.NOOP;
     }
@@ -92,6 +111,7 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
             return;
         }
         FormConfig before = formConfigMapper.selectByPrimaryKey(id);
+        deleteOptionsByMainIdSafely(id);
         formFieldConfigMapper.deleteByMainId(id);
         configRecordMapper.deleteByMainId(id);
         formConfigMapper.deleteByPrimaryKey(id);
@@ -107,10 +127,11 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
         if (mainId == null) {
             return Collections.emptyList();
         }
-        if (catelog == null) {
-            return formFieldConfigMapper.selectByMainId(mainId);
-        }
-        return formFieldConfigMapper.selectEnabledByMainIdAndCatelog(mainId, catelog);
+        List<FormFieldConfig> fields = (catelog == null)
+                ? formFieldConfigMapper.selectByMainId(mainId)
+                : formFieldConfigMapper.selectEnabledByMainIdAndCatelog(mainId, catelog);
+        attachOptions(mainId, fields);
+        return fields;
     }
 
     @Override
@@ -154,12 +175,175 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
     public void deleteField(Integer id) {
         if (id != null) {
             FormFieldConfig before = formFieldConfigMapper.selectByPrimaryKey(id);
+            deleteOptionsByFieldIdSafely(id);
             formFieldConfigMapper.deleteByPrimaryKey(id);
             if (before != null) {
                 evictByMainId(before.getMainId());
             } else {
                 fieldMappingResolver.evictAll();
             }
+        }
+    }
+
+    // ==================== 字段值选项映射 ====================
+
+    @Override
+    public List<FormFieldOption> listOptions(Integer fieldId) {
+        if (fieldId == null || formFieldOptionMapper == null) {
+            return Collections.emptyList();
+        }
+        return formFieldOptionMapper.selectByFieldId(fieldId);
+    }
+
+    @Override
+    public FormFieldOption createOption(FormFieldOption option) {
+        requireOptionMapper();
+        if (option == null || option.getFieldId() == null
+                || StringUtils.isBlank(option.getOptionValue())
+                || StringUtils.isBlank(option.getOptionLabel())) {
+            throw new InvalidFeatureSearchException("选项映射的 fieldId、optionValue、optionLabel 不能为空");
+        }
+        option.setOptionValue(option.getOptionValue().trim());
+        option.setOptionLabel(option.getOptionLabel().trim());
+        if (option.getSortOrder() == null) {
+            option.setSortOrder(0);
+        }
+        if (option.getEnabled() == null) {
+            option.setEnabled(1);
+        }
+        formFieldOptionMapper.insert(option);
+        evictByFieldId(option.getFieldId());
+        return option;
+    }
+
+    @Override
+    public FormFieldOption updateOption(FormFieldOption option) {
+        requireOptionMapper();
+        if (option == null || option.getId() == null) {
+            throw new InvalidFeatureSearchException("更新选项映射时 id 不能为空");
+        }
+        if (option.getOptionValue() != null) {
+            option.setOptionValue(option.getOptionValue().trim());
+        }
+        if (option.getOptionLabel() != null) {
+            option.setOptionLabel(option.getOptionLabel().trim());
+        }
+        if (option.getEnabled() == null) {
+            option.setEnabled(1);
+        }
+        formFieldOptionMapper.updateByPrimaryKey(option);
+        evictByFieldId(option.getFieldId());
+        return formFieldOptionMapper.selectByPrimaryKey(option.getId());
+    }
+
+    @Override
+    public void deleteOption(Integer id) {
+        if (id == null || formFieldOptionMapper == null) {
+            return;
+        }
+        FormFieldOption before = formFieldOptionMapper.selectByPrimaryKey(id);
+        formFieldOptionMapper.deleteByPrimaryKey(id);
+        if (before != null) {
+            evictByFieldId(before.getFieldId());
+        } else {
+            fieldMappingResolver.evictAll();
+        }
+    }
+
+    @Override
+    public List<FormFieldOption> replaceFieldOptions(Integer fieldId, List<FormFieldOption> options) {
+        requireOptionMapper();
+        if (fieldId == null) {
+            throw new InvalidFeatureSearchException("批量替换字段选项时 fieldId 不能为空");
+        }
+        formFieldOptionMapper.deleteByFieldId(fieldId);
+        List<FormFieldOption> saved = new ArrayList<>();
+        if (options != null) {
+            int idx = 1;
+            for (FormFieldOption item : options) {
+                if (item == null || StringUtils.isBlank(item.getOptionValue())
+                        || StringUtils.isBlank(item.getOptionLabel())) {
+                    continue;
+                }
+                FormFieldOption entity = new FormFieldOption();
+                entity.setFieldId(fieldId);
+                entity.setOptionValue(item.getOptionValue().trim());
+                entity.setOptionLabel(item.getOptionLabel().trim());
+                entity.setSortOrder(item.getSortOrder() != null ? item.getSortOrder() : idx);
+                entity.setEnabled(item.getEnabled() != null ? item.getEnabled() : 1);
+                formFieldOptionMapper.insert(entity);
+                saved.add(entity);
+                idx++;
+            }
+        }
+        evictByFieldId(fieldId);
+        return saved;
+    }
+
+    private void requireOptionMapper() {
+        if (formFieldOptionMapper == null) {
+            throw new InvalidFeatureSearchException("当前未装配 FormFieldOptionMapper，无法操作字段值选项表");
+        }
+    }
+
+    private void evictByFieldId(Integer fieldId) {
+        if (fieldId == null) {
+            fieldMappingResolver.evictAll();
+            return;
+        }
+        FormFieldConfig field = formFieldConfigMapper.selectByPrimaryKey(fieldId);
+        if (field != null) {
+            evictByMainId(field.getMainId());
+        } else {
+            fieldMappingResolver.evictAll();
+        }
+    }
+
+    private void attachOptions(Integer mainId, List<FormFieldConfig> fields) {
+        if (formFieldOptionMapper == null || mainId == null || fields == null || fields.isEmpty()) {
+            return;
+        }
+        try {
+            List<FormFieldOption> all = formFieldOptionMapper.selectEnabledByMainId(mainId);
+            if (all == null || all.isEmpty()) {
+                return;
+            }
+            Map<Integer, List<FormFieldOption>> grouped = new LinkedHashMap<>();
+            for (FormFieldOption opt : all) {
+                if (opt.getFieldId() != null) {
+                    grouped.computeIfAbsent(opt.getFieldId(), k -> new ArrayList<>()).add(opt);
+                }
+            }
+            for (FormFieldConfig field : fields) {
+                List<FormFieldOption> opts = grouped.get(field.getId());
+                if (opts != null && !opts.isEmpty()) {
+                    field.setOptions(opts);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("加载 axuu_form_field_option 失败，忽略选项装配: {}", e.getMessage());
+        }
+    }
+
+    private void deleteOptionsByFieldIdSafely(Integer fieldId) {
+        if (formFieldOptionMapper == null || fieldId == null) {
+            return;
+        }
+        try {
+            formFieldOptionMapper.deleteByFieldId(fieldId);
+        } catch (Exception e) {
+            log.debug("清理字段选项映射失败(fieldId={}): {}", fieldId, e.getMessage());
+        }
+    }
+
+    private void deleteOptionsByMainIdSafely(Integer mainId) {
+        if (formFieldOptionMapper == null || mainId == null) {
+            return;
+        }
+        try {
+            formFieldOptionMapper.deleteByMainId(mainId);
+        } catch (Exception e) {
+            log.debug("清理表单选项映射失败(mainId={}): {}", mainId, e.getMessage());
         }
     }
 
@@ -244,6 +428,7 @@ public class FeatureSearchMetadataServiceImpl implements FeatureSearchMetadataSe
         }
         int targetCatelog = catelog != null ? catelog : 1;
         List<FormFieldConfig> fields = formFieldConfigMapper.selectEnabledByMainIdAndCatelog(form.getId(), targetCatelog);
+        attachOptions(form.getId(), fields);
         List<ConfigRecord> records = configRecordMapper.selectByMainIdAndCatelog(form.getId(), targetCatelog);
         return new FormSchemaVO(form, fields, records);
     }

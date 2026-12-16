@@ -382,23 +382,28 @@ public class FeatureSearchSqlBuilder {
     }
 
     private Object coerceValue(Object raw, FieldMetadata metadata, boolean endOfDayIfDateOnly) {
-        if (raw == null || metadata == null || StringUtils.isBlank(metadata.getDataType())) {
+        if (raw == null || metadata == null) {
             return raw;
         }
+        // 支持入参传中文标签（option_label）时自动翻译为数据库值（option_value），直接传编码则原样透传
+        Object effective = metadata.translateValue(raw);
+        if (effective == null || StringUtils.isBlank(metadata.getDataType())) {
+            return effective;
+        }
         String type = metadata.getDataType().trim().toUpperCase(Locale.ROOT);
-        String text = raw.toString().trim();
+        String text = effective.toString().trim();
         try {
             return switch (type) {
                 case "NUMBER", "DECIMAL", "NUMERIC" ->
-                        (raw instanceof BigDecimal bd) ? bd : new BigDecimal(text);
+                        (effective instanceof BigDecimal bd) ? bd : new BigDecimal(text);
                 case "INT", "INTEGER" ->
-                        (raw instanceof Integer i) ? i : Integer.valueOf(new BigDecimal(text).intValueExact());
+                        (effective instanceof Integer i) ? i : Integer.valueOf(new BigDecimal(text).intValueExact());
                 case "LONG", "BIGINT" ->
-                        (raw instanceof Long l) ? l : Long.valueOf(new BigDecimal(text).longValueExact());
-                case "DATETIME", "TIMESTAMP" -> parseDateTime(raw, text, endOfDayIfDateOnly);
-                case "DATE" -> (raw instanceof LocalDate ld) ? ld : LocalDate.parse(text.substring(0, Math.min(text.length(), 10)));
-                case "BOOLEAN", "BOOL" -> (raw instanceof Boolean b) ? b : Boolean.valueOf(text);
-                default -> raw;
+                        (effective instanceof Long l) ? l : Long.valueOf(new BigDecimal(text).longValueExact());
+                case "DATETIME", "TIMESTAMP" -> parseDateTime(effective, text, endOfDayIfDateOnly);
+                case "DATE" -> (effective instanceof LocalDate ld) ? ld : LocalDate.parse(text.substring(0, Math.min(text.length(), 10)));
+                case "BOOLEAN", "BOOL" -> (effective instanceof Boolean b) ? b : Boolean.valueOf(text);
+                default -> effective;
             };
         } catch (Exception e) {
             throw new InvalidFeatureSearchException("字段参数值 [" + text + "] 无法转换为目标类型 " + type, e);

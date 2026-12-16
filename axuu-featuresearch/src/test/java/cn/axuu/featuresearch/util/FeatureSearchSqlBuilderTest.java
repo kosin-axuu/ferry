@@ -183,4 +183,42 @@ class FeatureSearchSqlBuilderTest {
                 .isInstanceOf(InvalidFeatureSearchException.class)
                 .hasMessageContaining("不允许使用操作符");
     }
+
+    @Test
+    void build_translatesChineseOptionLabelToDbValueAndKeepsRawCode() {
+        Map<String, String> labelToValue = Map.of(
+                "未使用", "UNUSED",
+                "已使用", "USED",
+                "已作废", "VOID"
+        );
+        Map<String, FieldMetadata> meta = Map.of(
+                "status", new FieldMetadata("status", "ENUM", Set.of("=", "!=", "IN", "NOT IN"), labelToValue)
+        );
+
+        // 1. 单值传汉字 -> 自动翻译为 UNUSED
+        FeatureSearchNode eqCn = new FeatureSearchNode();
+        eqCn.setColumn("status");
+        eqCn.setOperator("=");
+        eqCn.setInputValue1("未使用");
+        SqlBuildResult r1 = builder.buildWithMetadata(List.of(eqCn), "axuu_ds", meta, true, true);
+        assertThat(r1.getWhereClause()).isEqualTo("(axuu_ds.status = ?)");
+        assertThat(r1.getParams()).extracting(SqlBuildResult.BoundParam::value).containsExactly("UNUSED");
+
+        // 2. IN 传中英混排列表 -> 汉字翻译、原编码透传
+        FeatureSearchNode inMixed = new FeatureSearchNode();
+        inMixed.setColumn("status");
+        inMixed.setOperator("IN");
+        inMixed.setInputValue1(List.of("未使用", "VOID"));
+        SqlBuildResult r2 = builder.buildWithMetadata(List.of(inMixed), "axuu_ds", meta, true, true);
+        assertThat(r2.getWhereClause()).isEqualTo("(axuu_ds.status IN (?, ?))");
+        assertThat(r2.getParams()).extracting(SqlBuildResult.BoundParam::value).containsExactly("UNUSED", "VOID");
+
+        // 3. IN 传逗号分隔汉字字符串 -> 同样逐项翻译
+        FeatureSearchNode inCsv = new FeatureSearchNode();
+        inCsv.setColumn("status");
+        inCsv.setOperator("IN");
+        inCsv.setInputValue1("已使用, 已作废");
+        SqlBuildResult r3 = builder.buildWithMetadata(List.of(inCsv), "axuu_ds", meta, true, true);
+        assertThat(r3.getParams()).extracting(SqlBuildResult.BoundParam::value).containsExactly("USED", "VOID");
+    }
 }

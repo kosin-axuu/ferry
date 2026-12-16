@@ -92,9 +92,10 @@ flowchart TD
    - 自动装配通过 `ContextRefreshedEvent` 确保 `FeatureSearchMyBatisQueryInterceptor` 始终位于 `PageInterceptor` 最外层，使 `COUNT` 总数与 `LIMIT` 分页结果均应用过滤条件。
    - 查询元数据白名单时自动保护当前线程上的 `PageHelper` 上下文，避免元数据 SQL 抢占业务分页指令。
    - 在 SQL 与动态参数改写完成后重新计算 `CacheKey`，彻底杜绝一级/二级缓存碰撞。
-4. **三张元数据配置表与开箱即用 REST API**
+4. **四张元数据配置表与开箱即用 REST API（纯逻辑关联，不建物理外键）**
    - `axuu_form_config`（表单配置表）：维护前端哪些表单/列表启用高级搜索。
    - `axuu_form_field_config`（表单字段配置表）：维护字段展示编码、数据库列名、数据类型、允许操作符与排序，同时作为后端映射与白名单依据。
+   - `axuu_form_field_option`（字段值选项映射表）：维护枚举/字典类字段的「实际值 `option_value` → 展示汉字 `option_label`」映射（通过 `field_id` 逻辑关联字段表，不建物理外键）。`GET /forms/{code}/schema` 会自动将 `options` 聚合到对应字段上；后端 SQL 编译器同时支持将入参中的中文标签自动翻译为数据库值（直接传编码依然原样兼容）。
    - `axuu_config_record`（配置记录表）：保存用户常用高级搜索方案 JSON、表头/导出配置与默认方案标记。
    - 标准 DDL 位于 `src/main/resources/sql/init-featuresearch-metadata.sql`。
 
