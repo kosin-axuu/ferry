@@ -68,7 +68,7 @@ public enum DatabaseDialect {
      * 按当前数据库方言转义表名或保留字列名（如 {@code order} → MySQL {@code `order`} / PG {@code "order"} / SQLServer {@code [order]}）。
      */
     public String quoteIdentifier(String identifier) {
-        if (identifier == null || identifier.isBlank()) {
+        if (identifier == null || identifier.trim().isEmpty()) {
             return identifier;
         }
         String trimmed = identifier.trim();
@@ -108,23 +108,42 @@ public enum DatabaseDialect {
      * 根据显式配置名或 JDBC URL 自动识别数据库方言。
      */
     public static DatabaseDialect resolve(String explicitName, String jdbcUrl) {
-        if (explicitName != null && !explicitName.isBlank()) {
+        if (explicitName != null && !explicitName.trim().isEmpty()) {
             String normalized = explicitName.trim().toUpperCase(Locale.ROOT)
                     .replace("-", "")
                     .replace("_", "");
-            return switch (normalized) {
-                case "MYSQL" -> MYSQL;
-                case "MARIADB" -> MARIADB;
-                case "PG", "PGSQL", "POSTGRES", "POSTGRESQL" -> POSTGRESQL;
-                case "MSSQL", "SQLSERVER", "MICROSOFTSQLSERVER" -> SQLSERVER;
-                case "ORACLE" -> ORACLE;
-                case "DM", "DAMENG" -> DM;
-                case "KINGBASE", "KINGBASE8", "KINGBASEES" -> KINGBASE;
-                case "OPENGAUSS", "GAUSS" -> OPENGAUSS;
-                case "H2" -> H2;
-                default -> throw new IllegalArgumentException("不支持的数据库类型配置: " + explicitName
-                        + "（可选: MYSQL, MARIADB, POSTGRESQL, SQLSERVER, ORACLE, DM, KINGBASE, OPENGAUSS, H2）");
-            };
+            switch (normalized) {
+                case "MYSQL":
+                    return MYSQL;
+                case "MARIADB":
+                    return MARIADB;
+                case "PG":
+                case "PGSQL":
+                case "POSTGRES":
+                case "POSTGRESQL":
+                    return POSTGRESQL;
+                case "MSSQL":
+                case "SQLSERVER":
+                case "MICROSOFTSQLSERVER":
+                    return SQLSERVER;
+                case "ORACLE":
+                    return ORACLE;
+                case "DM":
+                case "DAMENG":
+                    return DM;
+                case "KINGBASE":
+                case "KINGBASE8":
+                case "KINGBASEES":
+                    return KINGBASE;
+                case "OPENGAUSS":
+                case "GAUSS":
+                    return OPENGAUSS;
+                case "H2":
+                    return H2;
+                default:
+                    throw new IllegalArgumentException("不支持的数据库类型配置: " + explicitName
+                            + "（可选: MYSQL, MARIADB, POSTGRESQL, SQLSERVER, ORACLE, DM, KINGBASE, OPENGAUSS, H2）");
+            }
         }
         return detectFromJdbcUrl(jdbcUrl);
     }
@@ -133,7 +152,7 @@ public enum DatabaseDialect {
      * 从 JDBC URL 自动识别数据库方言（无法识别时回退为 {@link #MYSQL}）。
      */
     public static DatabaseDialect detectFromJdbcUrl(String jdbcUrl) {
-        if (jdbcUrl == null || jdbcUrl.isBlank()) {
+        if (jdbcUrl == null || jdbcUrl.trim().isEmpty()) {
             return MYSQL;
         }
         String lower = jdbcUrl.trim().toLowerCase(Locale.ROOT);

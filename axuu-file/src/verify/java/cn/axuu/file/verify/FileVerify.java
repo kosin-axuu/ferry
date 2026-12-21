@@ -27,6 +27,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * axuu-file 端到端验证：真 HTTP 服务器 + 真磁盘，覆盖分片下载、断点续传（含重启）、
@@ -142,7 +144,7 @@ public class FileVerify {
         section("3. 秒传");
         FileService store = fileService();
         IngestService ingest = new IngestService(props, store);
-        byte[] data = "same-content-for-instant".repeat(400).getBytes(StandardCharsets.UTF_8);
+        byte[] data = repeat("same-content-for-instant", 400).getBytes(StandardCharsets.UTF_8);
         String digest = Digests.hexOf(data, store.digestAlgorithm());
 
         UploadSession first = ingest.init(digest, "instant.bin", data.length, 0);
@@ -223,7 +225,7 @@ public class FileVerify {
     static void testDigestMismatch() throws Exception {
         section("5. 客户端谎报摘要时拒绝入库");
         IngestService ingest = new IngestService(props, fileService());
-        byte[] data = "honest-bytes".repeat(3000).getBytes(StandardCharsets.UTF_8);
+        byte[] data = repeat("honest-bytes", 3000).getBytes(StandardCharsets.UTF_8);
         String wrong = Digests.hexOf("totally-different".getBytes(StandardCharsets.UTF_8), "MD5");
         UploadSession s = ingest.init(wrong, "liar.bin", data.length, 0);
         uploadAll(ingest, s, data);
@@ -244,7 +246,7 @@ public class FileVerify {
     static void testSingleUpload() throws Exception {
         section("6. 整文件直传");
         IngestService ingest = new IngestService(props, fileService());
-        byte[] data = "single-shot-upload-payload".repeat(500).getBytes(StandardCharsets.UTF_8);
+        byte[] data = repeat("single-shot-upload-payload", 500).getBytes(StandardCharsets.UTF_8);
         FileMeta meta = ingest.store("single.bin", data.length, new ByteArrayInputStream(data));
         check("stored full size", meta.getSize() == data.length, "size=" + meta.getSize());
         byte[] stored = Files.readAllBytes(new File(meta.getStoragePath()).toPath());
@@ -277,9 +279,9 @@ public class FileVerify {
         final List<Throwable> errs = new ArrayList<>();
         FileService store = fileService();
         DownloadManager m = new DownloadManager(
-                List.of(new WebDownloadTaskFactory(props, store), new LocalDownloadTaskFactory(props, store)),
+                Arrays.asList(new WebDownloadTaskFactory(props, store), new LocalDownloadTaskFactory(props, store)),
                 props,
-                List.of(new DownloadTaskListener() {
+                Arrays.asList(new DownloadTaskListener() {
                     @Override
                     public void onCompleted(DownloadTask task, FileMeta file) {
                         events.add("completed:" + (file == null ? "null" : file.getFileId()));
@@ -314,12 +316,20 @@ public class FileVerify {
 
     static DownloadManager manager() {
         FileService store = fileService();
-        return new DownloadManager(List.of(new WebDownloadTaskFactory(props, store),
+        return new DownloadManager(Arrays.asList(new WebDownloadTaskFactory(props, store),
                 new LocalDownloadTaskFactory(props, store)), props);
     }
 
     static String url() {
         return "http://127.0.0.1:" + port + "/dl/big.bin";
+    }
+
+    static String repeat(String value, int times) {
+        StringBuilder out = new StringBuilder(value.length() * times);
+        for (int i = 0; i < times; i++) {
+            out.append(value);
+        }
+        return out.toString();
     }
 
     /**
@@ -457,8 +467,8 @@ public class FileVerify {
         if (!Files.exists(p)) {
             return;
         }
-        try (var walk = Files.walk(p)) {
-            for (Path q : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+        try (Stream<Path> walk = Files.walk(p)) {
+            for (Path q : walk.sorted(java.util.Comparator.reverseOrder()).collect(Collectors.toList())) {
                 Files.deleteIfExists(q);
             }
         }

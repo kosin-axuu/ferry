@@ -108,9 +108,10 @@ public class FormFieldOption {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof FormFieldOption that)) {
+        if (!(o instanceof FormFieldOption)) {
             return false;
         }
+        FormFieldOption that = (FormFieldOption) o;
         return Objects.equals(id, that.id)
                 && Objects.equals(fieldId, that.fieldId)
                 && Objects.equals(optionValue, that.optionValue)

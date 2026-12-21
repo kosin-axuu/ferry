@@ -15,8 +15,12 @@ import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.util.StreamUtils;
 
 import javax.sql.DataSource;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -80,11 +84,14 @@ class GrayRoutingAndDualWriteTest {
 
         // 2 库 × 10 表初始化
         shardPhysicalDs = AxuuShardingFactory.createPhysicalDataSources(props);
-        String shardDdl = new String(new ClassPathResource("test-shard-schema.sql").getInputStream().readAllBytes());
+        String shardDdl;
+        try (java.io.InputStream in = new ClassPathResource("test-shard-schema.sql").getInputStream()) {
+            shardDdl = new String(StreamUtils.copyToByteArray(in), java.nio.charset.StandardCharsets.UTF_8);
+        }
         for (DataSource ds : shardPhysicalDs.values()) {
             JdbcTemplate jdbc = new JdbcTemplate(ds);
             for (String sql : shardDdl.split(";")) {
-                if (!sql.isBlank()) {
+                if (!sql.trim().isEmpty()) {
                     jdbc.execute(sql.trim());
                 }
             }
@@ -110,13 +117,13 @@ class GrayRoutingAndDualWriteTest {
     @AfterEach
     void tearDown() throws Exception {
         ShardingGrayContext.clear();
-        if (legacyDs instanceof AutoCloseable c) {
-            c.close();
+        if (legacyDs instanceof AutoCloseable) {
+            ((AutoCloseable) legacyDs).close();
         }
         if (shardPhysicalDs != null) {
             for (DataSource ds : shardPhysicalDs.values()) {
-                if (ds instanceof AutoCloseable c) {
-                    c.close();
+                if (ds instanceof AutoCloseable) {
+                    ((AutoCloseable) ds).close();
                 }
             }
         }
@@ -176,7 +183,8 @@ class GrayRoutingAndDualWriteTest {
         grayManager.updateTableRule("statements", new GrayRoutingManager.GrayTableRule(
                 OperationRoute.GRAY, OperationRoute.GRAY,
                 null, null, null, null,
-                0, Set.of("course-vip", "course-bad"), Set.of("course-bad"), false
+                0, new HashSet<>(Arrays.asList("course-vip", "course-bad")),
+                Collections.singleton("course-bad"), false
         ));
 
         // 1. 白名单课程 → 进新分片库
@@ -205,7 +213,7 @@ class GrayRoutingAndDualWriteTest {
         grayManager.updateTableRule("statements", new GrayRoutingManager.GrayTableRule(
                 OperationRoute.LEGACY, OperationRoute.DUAL_LEGACY_PRIMARY,
                 null, null, null, null,
-                0, Set.of(), Set.of(), true
+                0, Collections.<String>emptySet(), Collections.<String>emptySet(), true
         ));
 
         mapper.insert(stmt("d-1", "course-dual", "Dual write"));

@@ -58,41 +58,41 @@ class FeatureSearchExampleE2ETest {
         // 高级条件：(status IN ['PAID','SHIPPED']) AND ((region='华东' AND totalAmount>=1500) OR (region='华南' AND quantity>=5))
         // 命中应为：ID 1 (华东,SAAS,PAID,1800), ID 3 (华南,SAAS,SHIPPED,qty=5), ID 5 (华东,SAAS,SHIPPED,3200),
         //          ID 7 (华南,SERVICE,PAID,qty=6), ID 9 (华东,SAAS,PAID,5200) -> 共 5 条，第 1 页取 2 条
-        String body = """
-                {
-                  "pageNum": 1,
-                  "pageSize": 2,
-                  "categories": ["SAAS", "SERVICE"],
-                  "tableCode": "demo_order",
-                  "databaseName": "axuu_featuresearch_demo",
-                  "tableName": "demo_order",
-                  "featureSearch": [
-                    {
-                      "column": "status",
-                      "operator": "IN",
-                      "inputValue1": ["PAID", "SHIPPED"],
-                      "associationCondition": "AND"
-                    },
-                    {
-                      "data": [
-                        {
-                          "associationCondition": "OR",
-                          "data": [
-                            { "column": "region", "operator": "=", "inputValue1": "华东", "associationCondition": "AND" },
-                            { "column": "totalAmount", "operator": ">=", "inputValue1": 1500 }
-                          ]
-                        },
-                        {
-                          "data": [
-                            { "column": "region", "operator": "=", "inputValue1": "华南", "associationCondition": "AND" },
-                            { "column": "quantity", "operator": ">=", "inputValue1": 5 }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-                """;
+        String body = String.join("\n",
+        "{",
+        "  \"pageNum\": 1,",
+        "  \"pageSize\": 2,",
+        "  \"categories\": [\"SAAS\", \"SERVICE\"],",
+        "  \"tableCode\": \"demo_order\",",
+        "  \"databaseName\": \"axuu_featuresearch_demo\",",
+        "  \"tableName\": \"demo_order\",",
+        "  \"featureSearch\": [",
+        "    {",
+        "      \"column\": \"status\",",
+        "      \"operator\": \"IN\",",
+        "      \"inputValue1\": [\"PAID\", \"SHIPPED\"],",
+        "      \"associationCondition\": \"AND\"",
+        "    },",
+        "    {",
+        "      \"data\": [",
+        "        {",
+        "          \"associationCondition\": \"OR\",",
+        "          \"data\": [",
+        "            { \"column\": \"region\", \"operator\": \"=\", \"inputValue1\": \"华东\", \"associationCondition\": \"AND\" },",
+        "            { \"column\": \"totalAmount\", \"operator\": \">=\", \"inputValue1\": 1500 }",
+        "          ]",
+        "        },",
+        "        {",
+        "          \"data\": [",
+        "            { \"column\": \"region\", \"operator\": \"=\", \"inputValue1\": \"华南\", \"associationCondition\": \"AND\" },",
+        "            { \"column\": \"quantity\", \"operator\": \">=\", \"inputValue1\": 5 }",
+        "          ]",
+        "        }",
+        "      ]",
+        "    }",
+        "  ]",
+        "}"
+);
 
         mockMvc.perform(post("/api/orders/search")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -143,14 +143,14 @@ class FeatureSearchExampleE2ETest {
     @Test
     void sqlInjectionAndUnwhitelistedField_returnHttp400() throws Exception {
         // 恶意操作符尝试 SQL 注入 -> 400
-        String sqliBody = """
-                {
-                  "tableCode": "demo_order",
-                  "featureSearch": [
-                    { "column": "status", "operator": "= 'PAID' OR 1=1 --", "inputValue1": "x" }
-                  ]
-                }
-                """;
+        String sqliBody = String.join("\n",
+        "{",
+        "  \"tableCode\": \"demo_order\",",
+        "  \"featureSearch\": [",
+        "    { \"column\": \"status\", \"operator\": \"= 'PAID' OR 1=1 --\", \"inputValue1\": \"x\" }",
+        "  ]",
+        "}"
+);
         mockMvc.perform(post("/api/orders/search")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(sqliBody))
@@ -158,14 +158,14 @@ class FeatureSearchExampleE2ETest {
                 .andExpect(jsonPath("$.error").value("INVALID_FEATURE_SEARCH"));
 
         // 严格白名单模式开启，请求未在 axuu_form_field_config 配置的字段 -> 400
-        String unwhitelistedBody = """
-                {
-                  "tableCode": "demo_order",
-                  "featureSearch": [
-                    { "column": "id", "operator": "=", "inputValue1": 1 }
-                  ]
-                }
-                """;
+        String unwhitelistedBody = String.join("\n",
+        "{",
+        "  \"tableCode\": \"demo_order\",",
+        "  \"featureSearch\": [",
+        "    { \"column\": \"id\", \"operator\": \"=\", \"inputValue1\": 1 }",
+        "  ]",
+        "}"
+);
         mockMvc.perform(post("/api/orders/search")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(unwhitelistedBody))
@@ -173,14 +173,14 @@ class FeatureSearchExampleE2ETest {
                 .andExpect(jsonPath("$.error").value("INVALID_FEATURE_SEARCH"));
 
         // 服务端操作符强校验开启：region 仅允许 =,!=,IN,NOT IN，尝试传入 LIKE -> 400
-        String disallowedOpBody = """
-                {
-                  "tableCode": "demo_order",
-                  "featureSearch": [
-                    { "column": "region", "operator": "LIKE", "inputValue1": "华" }
-                  ]
-                }
-                """;
+        String disallowedOpBody = String.join("\n",
+        "{",
+        "  \"tableCode\": \"demo_order\",",
+        "  \"featureSearch\": [",
+        "    { \"column\": \"region\", \"operator\": \"LIKE\", \"inputValue1\": \"华\" }",
+        "  ]",
+        "}"
+);
         mockMvc.perform(post("/api/orders/search")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(disallowedOpBody))

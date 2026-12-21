@@ -159,9 +159,10 @@ public class FormFieldConfig {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof FormFieldConfig that)) {
+        if (!(o instanceof FormFieldConfig)) {
             return false;
         }
+        FormFieldConfig that = (FormFieldConfig) o;
         return Objects.equals(id, that.id)
                 && Objects.equals(mainId, that.mainId)
                 && Objects.equals(attrShowCode, that.attrShowCode)

@@ -21,7 +21,7 @@ public class WebDownloadTaskFactory implements DownloadTaskFactory<WebDownloadTa
 
     @Override
     public boolean supports(String originPath) {
-        if (originPath == null || originPath.isBlank()) {
+        if (originPath == null || originPath.trim().isEmpty()) {
             return false;
         }
         String lower = originPath.trim().toLowerCase();

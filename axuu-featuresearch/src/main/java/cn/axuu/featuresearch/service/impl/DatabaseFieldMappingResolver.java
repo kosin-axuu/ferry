@@ -182,7 +182,20 @@ public class DatabaseFieldMappingResolver implements FieldMappingResolver {
         return set;
     }
 
-    private record CacheEntry(Map<String, FieldMetadata> metadata, long expireAtMillis) {
+    private static final class CacheEntry {
+
+        private final Map<String, FieldMetadata> metadata;
+        private final long expireAtMillis;
+
+        private CacheEntry(Map<String, FieldMetadata> metadata, long expireAtMillis) {
+            this.metadata = metadata;
+            this.expireAtMillis = expireAtMillis;
+        }
+
+        Map<String, FieldMetadata> metadata() {
+            return metadata;
+        }
+
         boolean isExpired(long now) {
             return now >= expireAtMillis;
         }

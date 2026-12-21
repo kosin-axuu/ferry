@@ -4,7 +4,7 @@ import cn.axuu.sharding.annotation.EnableShardingMyBatis;
 import cn.axuu.sharding.example.mapper.ContractOcrMapper;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 
 /**
  * axuu-sharding 演示宿主启动类。

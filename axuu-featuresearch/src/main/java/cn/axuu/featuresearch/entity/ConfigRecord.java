@@ -105,9 +105,10 @@ public class ConfigRecord {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof ConfigRecord that)) {
+        if (!(o instanceof ConfigRecord)) {
             return false;
         }
+        ConfigRecord that = (ConfigRecord) o;
         return Objects.equals(id, that.id)
                 && Objects.equals(mainId, that.mainId)
                 && Objects.equals(name, that.name)

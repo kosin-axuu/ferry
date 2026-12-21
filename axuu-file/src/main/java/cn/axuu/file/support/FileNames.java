@@ -3,6 +3,7 @@ package cn.axuu.file.support;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,13 +36,13 @@ public final class FileNames {
      * @return 文件名，解析不到时返回 null
      */
     public static String fromContentDisposition(String contentDisposition) {
-        if (contentDisposition == null || contentDisposition.isBlank()) {
+        if (contentDisposition == null || contentDisposition.trim().isEmpty()) {
             return null;
         }
         Matcher star = FILENAME_STAR.matcher(contentDisposition);
         if (star.find()) {
             String name = decodeRfc5987(star.group(1).trim());
-            if (name != null && !name.isBlank()) {
+            if (name != null && !name.trim().isEmpty()) {
                 return sanitize(name);
             }
         }
@@ -62,7 +63,7 @@ public final class FileNames {
      * @return 文件名，推断不到时返回 null
      */
     public static String fromUrl(String url) {
-        if (url == null || url.isBlank()) {
+        if (url == null || url.trim().isEmpty()) {
             return null;
         }
         try {
@@ -99,7 +100,7 @@ public final class FileNames {
      * @return 安全名称，全部非法时返回 unnamed
      */
     public static String sanitize(String rawName) {
-        if (rawName == null || rawName.isBlank()) {
+        if (rawName == null || rawName.trim().isEmpty()) {
             return "unnamed";
         }
         String name = CONTROL_CHARS.matcher(rawName).replaceAll("");
@@ -162,7 +163,7 @@ public final class FileNames {
         }
         try {
             String byContent = Files.probeContentType(path);
-            if (byContent != null && !byContent.isBlank()) {
+            if (byContent != null && !byContent.trim().isEmpty()) {
                 return byContent;
             }
         } catch (IOException | SecurityException ignored) {
@@ -179,7 +180,7 @@ public final class FileNames {
      * @return MIME 类型
      */
     public static String probeContentType(String filename) {
-        if (filename == null || filename.isBlank()) {
+        if (filename == null || filename.trim().isEmpty()) {
             return "application/octet-stream";
         }
         String byName = URLConnection.guessContentTypeFromName(filename);
@@ -233,8 +234,10 @@ public final class FileNames {
             String percentEncoded = m.group(3);
             try {
                 return URLDecoder.decode(percentEncoded,
-                        charset == null || charset.isBlank() ? StandardCharsets.UTF_8 : java.nio.charset.Charset.forName(charset));
-            } catch (RuntimeException ignored) {
+                        charset == null || charset.trim().isEmpty()
+                                ? StandardCharsets.UTF_8.name()
+                                : java.nio.charset.Charset.forName(charset).name());
+            } catch (RuntimeException | UnsupportedEncodingException ignored) {
                 return percentDecode(percentEncoded);
             }
         }
@@ -246,8 +249,8 @@ public final class FileNames {
             return value == null ? "" : value;
         }
         try {
-            return URLDecoder.decode(value, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
+            return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
+        } catch (IllegalArgumentException | UnsupportedEncodingException e) {
             return value;
         }
     }

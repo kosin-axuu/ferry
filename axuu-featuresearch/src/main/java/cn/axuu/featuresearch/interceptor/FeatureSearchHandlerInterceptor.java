@@ -8,8 +8,8 @@ import cn.axuu.featuresearch.model.FeatureSearchNode;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,9 +37,9 @@ public class FeatureSearchHandlerInterceptor extends FeatureSearchThreadLocal im
 
     private static final Logger log = LoggerFactory.getLogger(FeatureSearchHandlerInterceptor.class);
 
-    private static final TypeReference<List<FeatureSearchNode>> NODE_LIST_TYPE = new TypeReference<>() {
+    private static final TypeReference<List<FeatureSearchNode>> NODE_LIST_TYPE = new TypeReference<List<FeatureSearchNode>>() {
     };
-    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<Map<String, Object>>() {
     };
 
     private final ObjectMapper objectMapper;

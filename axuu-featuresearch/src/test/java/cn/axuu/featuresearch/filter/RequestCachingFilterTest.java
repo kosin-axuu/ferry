@@ -5,10 +5,11 @@ import cn.axuu.featuresearch.config.wrapper.RepeatableReadHttpServletRequestWrap
 import cn.axuu.featuresearch.interceptor.FeatureSearchHandlerInterceptor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.ServletRequest;
+import javax.servlet.ServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.util.StreamUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -35,7 +36,7 @@ class RequestCachingFilterTest {
             assertThat(wrapper.getCachedBodyAsString()).isEqualTo(payload);
 
             // 模拟下游控制器再次读取 InputStream 与 Reader
-            String read1 = new String(wrapper.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            String read1 = new String(StreamUtils.copyToByteArray(wrapper.getInputStream()), StandardCharsets.UTF_8);
             String read2 = wrapper.getReader().readLine();
             assertThat(read1).isEqualTo(payload);
             assertThat(read2).isEqualTo(payload);
@@ -91,7 +92,8 @@ class RequestCachingFilterTest {
             RepeatableReadHttpServletRequestWrapper wrapper = (RepeatableReadHttpServletRequestWrapper) req;
             assertThat(wrapper.isBodyCached()).isFalse();
             // 虽然未缓存在内存中，但下游仍能读取到 100% 完整的原始流
-            String downstreamRead = new String(wrapper.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            String downstreamRead = new String(
+                    StreamUtils.copyToByteArray(wrapper.getInputStream()), StandardCharsets.UTF_8);
             assertThat(downstreamRead).isEqualTo(largePayload);
         });
     }

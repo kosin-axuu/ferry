@@ -1,6 +1,6 @@
 # axuu-featuresearch-example
 
-`axuu-featuresearch` 示例宿主应用（Spring Boot 4.0.10 + MyBatis + PageHelper + 内置 H2 开箱即用）。
+`axuu-featuresearch` 示例宿主应用（Java 8 + Spring Boot 2.7.18 + MyBatis + PageHelper + 内置 H2 开箱即用）。
 
 演示如何以**零侵入**方式引入 `project(':axuu-featuresearch')`，为平台订单列表（`demo_order`）提供无限递归高级动态搜索、普通搜索框叠加、多类型请求体缓存以及三张元数据配置表的完整管理能力。
 

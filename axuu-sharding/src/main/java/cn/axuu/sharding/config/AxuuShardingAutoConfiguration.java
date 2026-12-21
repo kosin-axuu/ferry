@@ -42,7 +42,7 @@ import java.util.Map;
  * {@code axuu-sharding} 可选 Spring Boot 自动装配入口。
  * <p>
  * 底层复用纯 Java 工厂 {@link AxuuShardingFactory}，所有注册 Bean 均使用 {@code axuuSharding*}
- * 独立名称且不标注 {@code @Primary}，与宿主应用主库 MyBatis-Plus / JPA 彻底物理隔离，同时兼容 Spring Boot 3.x 与 4.x。
+ * 独立名称且不标注 {@code @Primary}，与宿主应用主库 MyBatis-Plus / JPA 彻底物理隔离，同时兼容 Spring Boot 2.7 / JDK 8。
  * <p>
  * 支持：
  * <ul>
@@ -233,9 +233,9 @@ public class AxuuShardingAutoConfiguration {
         }
 
         private void closeQuietly(String name, DataSource ds) {
-            if (ds instanceof AutoCloseable closeable) {
+            if (ds instanceof AutoCloseable) {
                 try {
-                    closeable.close();
+                    ((AutoCloseable) ds).close();
                 } catch (Exception e) {
                     log.warn("关闭物理分片数据源 [{}] 失败: {}", name, e.getMessage());
                 }

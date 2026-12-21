@@ -17,7 +17,7 @@ public final class ShardingGrayContext {
     }
 
     public static void setRouteKey(String key) {
-        if (key == null || key.isBlank()) {
+        if (key == null || key.trim().isEmpty()) {
             ROUTE_KEY.remove();
         } else {
             ROUTE_KEY.set(key.trim());

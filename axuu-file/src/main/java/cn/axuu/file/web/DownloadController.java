@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -64,7 +65,7 @@ public class DownloadController {
                                                     @RequestParam(value = "filename", required = false) String filename,
                                                     @RequestParam(value = "threads", required = false) Integer threads,
                                                     @RequestParam(value = "taskId", required = false) String taskId) {
-        String id = (taskId == null || taskId.isBlank())
+        String id = (taskId == null || taskId.trim().isEmpty())
                 ? downloadManager.start(originFilePath, filename, orZero(threads))
                 : doResume(originFilePath, filename, threads, taskId);
         DownloadTask task = downloadManager.getTask(id);
@@ -180,7 +181,7 @@ public class DownloadController {
     public Collection<DownloadTask.ProgressInfo> list(@RequestParam(value = "status", required = false) String status) {
         List<DownloadTask.ProgressInfo> out = new ArrayList<>();
         for (DownloadTask task : downloadManager.getTasks()) {
-            if (status == null || status.isBlank() || task.getStatus().equalsIgnoreCase(status)) {
+            if (status == null || status.trim().isEmpty() || task.getStatus().equalsIgnoreCase(status)) {
                 out.add(task.getProgressInfo());
             }
         }
@@ -244,7 +245,7 @@ public class DownloadController {
     }
 
     private static Path absolute(String storagePath) {
-        return Path.of(storagePath).toAbsolutePath().normalize();
+        return Paths.get(storagePath).toAbsolutePath().normalize();
     }
 
     private ResponseEntity<Resource> serve(Path path, String range, String filename, String contentType,

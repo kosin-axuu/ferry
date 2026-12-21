@@ -9,7 +9,7 @@ plugins {
 
 allprojects {
     group = 'cn.axuu'
-    version = '1.0.2'
+    version = '1.0.3-SNAPSHOT'
 }
 
 subprojects {
@@ -22,14 +22,16 @@ subprojects {
     }
 
     java {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        // main 分支面向 JDK 8 宿主；编译时用 --release 8 同时约束字节码和标准库 API。
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
     }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        // release 比 source/target 严格，能挡住高版本 JDK 链到不该用的 API
-        options.release = 17
+        // 比 source/target 严格：阻止 javac 链接到 JDK 9+ 才有的标准库方法。
+        options.release = 8
+        options.compilerArgs << '-Xlint:-options'
         // 保留参数名供 Spring MVC 与 SpEL（如 @ShardingHint）解析参数
         options.compilerArgs << '-parameters'
     }
@@ -40,11 +42,6 @@ subprojects {
         options.docEncoding = "UTF-8"
         options.addBooleanOption('Xdoclint:none', true)
     }
-
-    // Gradle 8 会自动补 junit-platform-launcher 并为此报 deprecation，Gradle 9 直接不再自动加载，
-    // 所以要显式声明。但版本不能再在这里写死：它必须和模块实际用的 Spring Boot BOM 对齐
-    // （BOM 管着 junit-platform 的版本，两边各钉一套迟早冲突）。
-    // 因此改为"各应用模块自己带 BOM + 无版本声明"，见 axuu-featuresearch / axuu-file-example。
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
@@ -63,7 +60,7 @@ subprojects {
     // Maven Central (Sonatype Central Portal) 统一发布配置（仅对应用了 vanniktech 插件的库模块生效）
     plugins.withId('com.vanniktech.maven.publish') {
         mavenPublishing {
-            publishToMavenCentral(true)
+            publishToMavenCentral()
             signAllPublications()
             coordinates(project.group.toString(), project.name, project.version.toString())
             pom {

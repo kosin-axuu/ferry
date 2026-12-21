@@ -101,7 +101,7 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
             return invocation.proceed();
         }
         Optional<RequireComplex> annotationOpt = findRequireComplex(ms.getId());
-        if (annotationOpt.isEmpty()) {
+        if (!annotationOpt.isPresent()) {
             return invocation.proceed();
         }
 
@@ -205,10 +205,11 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
         }
         try {
             Object raw = ADDITIONAL_PARAMETERS_FIELD.get(source);
-            if (raw instanceof Map<?, ?> map) {
+            if (raw instanceof Map<?, ?>) {
+                Map<?, ?> map = (Map<?, ?>) raw;
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
-                    if (entry.getKey() instanceof String key) {
-                        target.setAdditionalParameter(key, entry.getValue());
+                    if (entry.getKey() instanceof String) {
+                        target.setAdditionalParameter((String) entry.getKey(), entry.getValue());
                     }
                 }
             }
@@ -263,7 +264,7 @@ public class FeatureSearchMyBatisQueryInterceptor extends FeatureSearchThreadLoc
             Field localPageField = pageMethodClass.getDeclaredField("LOCAL_PAGE");
             localPageField.setAccessible(true);
             Object val = localPageField.get(null);
-            return (val instanceof ThreadLocal<?> tl) ? tl : null;
+            return val instanceof ThreadLocal<?> ? (ThreadLocal<?>) val : null;
         } catch (Throwable ignored) {
             return null;
         }

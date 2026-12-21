@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -67,12 +68,12 @@ public class GrayRoutingManager {
 
         public static GrayTableRule shardingOnly() {
             return new GrayTableRule(OperationRoute.SHARDING, OperationRoute.SHARDING,
-                    null, null, null, null, 100, Set.of(), Set.of(), false);
+                    null, null, null, null, 100, Collections.<String>emptySet(), Collections.<String>emptySet(), false);
         }
 
         public static GrayTableRule legacyOnly() {
             return new GrayTableRule(OperationRoute.LEGACY, OperationRoute.LEGACY,
-                    null, null, null, null, 0, Set.of(), Set.of(), false);
+                    null, null, null, null, 0, Collections.<String>emptySet(), Collections.<String>emptySet(), false);
         }
 
         public OperationRoute getReadRoute() {
@@ -148,11 +149,11 @@ public class GrayRoutingManager {
 
         private static Set<String> immutableCleanSet(Collection<String> raw) {
             if (raw == null || raw.isEmpty()) {
-                return Set.of();
+                return Collections.emptySet();
             }
             Set<String> clean = new LinkedHashSet<>();
             for (String item : raw) {
-                if (item != null && !item.isBlank()) {
+                if (item != null && !item.trim().isEmpty()) {
                     clean.add(item.trim());
                 }
             }
@@ -160,14 +161,68 @@ public class GrayRoutingManager {
         }
     }
 
-    public record RouteDecision(
-            RouteTarget primary,
-            RouteTarget secondary,
-            boolean dualWriteFailFast,
-            String reason
-    ) {
+    public static final class RouteDecision {
+
+        private final RouteTarget primary;
+        private final RouteTarget secondary;
+        private final boolean dualWriteFailFast;
+        private final String reason;
+
+        public RouteDecision(RouteTarget primary, RouteTarget secondary, boolean dualWriteFailFast, String reason) {
+            this.primary = primary;
+            this.secondary = secondary;
+            this.dualWriteFailFast = dualWriteFailFast;
+            this.reason = reason;
+        }
+
+        public RouteTarget primary() {
+            return primary;
+        }
+
+        public RouteTarget secondary() {
+            return secondary;
+        }
+
+        public boolean dualWriteFailFast() {
+            return dualWriteFailFast;
+        }
+
+        public String reason() {
+            return reason;
+        }
+
         public boolean isDualWrite() {
             return secondary != null && secondary != primary;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof RouteDecision)) {
+                return false;
+            }
+            RouteDecision that = (RouteDecision) o;
+            return dualWriteFailFast == that.dualWriteFailFast
+                    && primary == that.primary
+                    && secondary == that.secondary
+                    && Objects.equals(reason, that.reason);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(primary, secondary, dualWriteFailFast, reason);
+        }
+
+        @Override
+        public String toString() {
+            return "RouteDecision{" +
+                    "primary=" + primary +
+                    ", secondary=" + secondary +
+                    ", dualWriteFailFast=" + dualWriteFailFast +
+                    ", reason='" + reason + '\'' +
+                    '}';
         }
     }
 
@@ -189,13 +244,13 @@ public class GrayRoutingManager {
     }
 
     public void registerTableShardingColumn(String logicTable, String shardingColumn) {
-        if (logicTable != null && !logicTable.isBlank() && shardingColumn != null && !shardingColumn.isBlank()) {
+        if (logicTable != null && !logicTable.trim().isEmpty() && shardingColumn != null && !shardingColumn.trim().isEmpty()) {
             tableShardingColumns.put(normalizeTable(logicTable), shardingColumn.trim());
         }
     }
 
     public String getShardingColumn(String logicTable) {
-        if (logicTable == null || logicTable.isBlank()) {
+        if (logicTable == null || logicTable.trim().isEmpty()) {
             return null;
         }
         return tableShardingColumns.get(normalizeTable(logicTable));
@@ -210,7 +265,7 @@ public class GrayRoutingManager {
     }
 
     public GrayTableRule getRule(String logicTable) {
-        if (logicTable == null || logicTable.isBlank()) {
+        if (logicTable == null || logicTable.trim().isEmpty()) {
             return defaultRule;
         }
         GrayTableRule specific = tableRules.get(normalizeTable(logicTable));
@@ -218,7 +273,7 @@ public class GrayRoutingManager {
     }
 
     public void updateTableRule(String logicTable, GrayTableRule rule) {
-        if (logicTable == null || logicTable.isBlank()) {
+        if (logicTable == null || logicTable.trim().isEmpty()) {
             setDefaultRule(rule);
             return;
         }
@@ -253,22 +308,31 @@ public class GrayRoutingManager {
         OperationRoute upd = cur.getUpdateRoute();
         OperationRoute del = cur.getDeleteRoute();
         switch (op) {
-            case "READ" -> {
+            case "READ":
                 read = route;
                 sel = null;
-            }
-            case "WRITE" -> {
+                break;
+            case "WRITE":
                 write = route;
                 ins = null;
                 upd = null;
                 del = null;
-            }
-            case "SELECT" -> sel = route;
-            case "INSERT" -> ins = route;
-            case "UPDATE" -> upd = route;
-            case "DELETE" -> del = route;
-            default -> throw new IllegalArgumentException("不支持的操作维度: " + operation
-                    + "（可选: READ, WRITE, SELECT, INSERT, UPDATE, DELETE）");
+                break;
+            case "SELECT":
+                sel = route;
+                break;
+            case "INSERT":
+                ins = route;
+                break;
+            case "UPDATE":
+                upd = route;
+                break;
+            case "DELETE":
+                del = route;
+                break;
+            default:
+                throw new IllegalArgumentException("不支持的操作维度: " + operation
+                        + "（可选: READ, WRITE, SELECT, INSERT, UPDATE, DELETE）");
         }
         updateTableRule(logicTable, new GrayTableRule(
                 read, write, sel, ins, upd, del,
@@ -373,7 +437,7 @@ public class GrayRoutingManager {
 
         // OperationRoute.GRAY：黑名单 > 白名单 > 确定性百分比放量
         String contextKey = ShardingGrayContext.getRouteKey();
-        String effectiveKey = (contextKey != null && !contextKey.isBlank()) ? contextKey : extractedKey;
+        String effectiveKey = (contextKey != null && !contextKey.trim().isEmpty()) ? contextKey : extractedKey;
 
         if (effectiveKey != null && rule.getBlacklist().contains(effectiveKey)) {
             recordHit(RouteTarget.LEGACY, false);
@@ -392,7 +456,7 @@ public class GrayRoutingManager {
             recordHit(RouteTarget.SHARDING, false);
             return new RouteDecision(RouteTarget.SHARDING, null, false, "percent-100");
         }
-        if (effectiveKey == null || effectiveKey.isBlank()) {
+        if (effectiveKey == null || effectiveKey.trim().isEmpty()) {
             // 无法提取灰度键时默认回落老库，宁可保守不误切
             recordHit(RouteTarget.LEGACY, false);
             return new RouteDecision(RouteTarget.LEGACY, null, false, "missing-key-fallback-legacy");

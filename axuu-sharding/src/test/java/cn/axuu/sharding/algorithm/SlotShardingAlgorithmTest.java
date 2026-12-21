@@ -9,7 +9,10 @@ import org.apache.shardingsphere.sharding.api.sharding.standard.PreciseShardingV
 import org.apache.shardingsphere.sharding.api.sharding.standard.RangeShardingValue;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,11 +23,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SlotShardingAlgorithmTest {
 
-    private static final List<String> DBS = List.of("ds_0", "ds_1");
-    private static final List<String> TABLES = List.of(
+    private static final List<String> DBS = Collections.unmodifiableList(Arrays.asList("ds_0", "ds_1"));
+    private static final List<String> TABLES = Collections.unmodifiableList(Arrays.asList(
             "statements_00", "statements_01", "statements_02", "statements_03", "statements_04",
             "statements_05", "statements_06", "statements_07", "statements_08", "statements_09"
-    );
+    ));
 
     @Test
     void murmur3And2Db10TablesShouldDistributeEvenlyWithoutSkew() {
@@ -95,15 +98,15 @@ class SlotShardingAlgorithmTest {
         hintAlg.init(props);
 
         Collection<String> byExact = hintAlg.doSharding(TABLES,
-                new HintShardingValue<>("statements", "course_id", List.of("statements_07")));
-        assertEquals(List.of("statements_07"), List.copyOf(byExact));
+                new HintShardingValue<>("statements", "course_id", Collections.singletonList("statements_07")));
+        assertEquals(Collections.singletonList("statements_07"), new ArrayList<>(byExact));
 
         Collection<String> byIndex = hintAlg.doSharding(TABLES,
-                new HintShardingValue<>("statements", "course_id", List.of(3)));
-        assertEquals(List.of("statements_03"), List.copyOf(byIndex));
+                new HintShardingValue<>("statements", "course_id", Collections.singletonList(3)));
+        assertEquals(Collections.singletonList("statements_03"), new ArrayList<>(byIndex));
 
         Collection<String> dbByIndex = hintAlg.doSharding(DBS,
-                new HintShardingValue<>("statements", "course_id", List.of(1)));
-        assertEquals(List.of("ds_1"), List.copyOf(dbByIndex));
+                new HintShardingValue<>("statements", "course_id", Collections.singletonList(1)));
+        assertEquals(Collections.singletonList("ds_1"), new ArrayList<>(dbByIndex));
     }
 }

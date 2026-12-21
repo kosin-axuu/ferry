@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
@@ -59,14 +60,14 @@ public class DownloadManager {
 
     public DownloadManager(List<DownloadTaskFactory<? extends DownloadTask>> factories,
                            FileProperties properties) {
-        this(factories, properties, List.of());
+        this(factories, properties, Collections.<DownloadTaskListener>emptyList());
     }
 
     public DownloadManager(List<DownloadTaskFactory<? extends DownloadTask>> factories,
                            FileProperties properties,
                            List<DownloadTaskListener> listeners) {
-        this.factories = List.copyOf(factories);
-        this.listeners = List.copyOf(listeners);
+        this.factories = Collections.unmodifiableList(new ArrayList<>(factories));
+        this.listeners = Collections.unmodifiableList(new ArrayList<>(listeners));
         this.config = properties.getDownload();
         this.executor = Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(r, "file-download");
@@ -99,14 +100,14 @@ public class DownloadManager {
      * @return 已提交的任务
      */
     public DownloadTask start(String id, String originFilePath, String filename, int threads) {
-        if (id == null || id.isBlank()) {
+        if (id == null || id.trim().isEmpty()) {
             throw new IllegalArgumentException("任务 ID 不能为空");
         }
-        if (originFilePath == null || originFilePath.isBlank()) {
+        if (originFilePath == null || originFilePath.trim().isEmpty()) {
             throw new IllegalArgumentException("源地址不能为空");
         }
         DownloadTaskFactory<? extends DownloadTask> factory = route(originFilePath);
-        String name = (filename != null && !filename.isBlank())
+        String name = (filename != null && !filename.trim().isEmpty())
                 ? filename : factory.resolveFilename(originFilePath);
         synchronized (this) {
             DownloadTask existing = tasks.get(id);
@@ -152,7 +153,7 @@ public class DownloadManager {
         }
         List<DownloadTaskListener> next = new ArrayList<>(listeners);
         next.add(listener);
-        this.listeners = List.copyOf(next);
+        this.listeners = Collections.unmodifiableList(next);
     }
 
     /**

@@ -12,6 +12,7 @@ import cn.axuu.featuresearch.exception.InvalidFeatureSearchException;
 import cn.axuu.featuresearch.interceptor.FeatureSearchMyBatisQueryInterceptor;
 import cn.axuu.featuresearch.model.FeatureSearchContext;
 import cn.axuu.featuresearch.model.FeatureSearchNode;
+import cn.axuu.featuresearch.model.FieldMetadata;
 import cn.axuu.featuresearch.model.FormSchemaVO;
 import cn.axuu.featuresearch.service.FeatureSearchMetadataService;
 import cn.axuu.featuresearch.service.impl.FeatureSearchMetadataServiceImpl;
@@ -71,16 +72,16 @@ class MyBatisPageHelperIntegrationTest {
 
         try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
             ScriptUtils.executeSqlScript(conn, new ClassPathResource("sql/init-featuresearch-metadata.sql"));
-            st.execute("""
-                    CREATE TABLE IF NOT EXISTS test_order (
-                        id INT PRIMARY KEY,
-                        order_no VARCHAR(32),
-                        customer_name VARCHAR(64),
-                        region VARCHAR(32),
-                        status VARCHAR(32),
-                        total_amount DECIMAL(12,2)
-                    )
-                    """);
+            st.execute(String.join("\n",
+        "CREATE TABLE IF NOT EXISTS test_order (",
+        "    id INT PRIMARY KEY,",
+        "    order_no VARCHAR(32),",
+        "    customer_name VARCHAR(64),",
+        "    region VARCHAR(32),",
+        "    status VARCHAR(32),",
+        "    total_amount DECIMAL(12,2)",
+        ")"
+));
             st.execute("DELETE FROM test_order");
             st.execute("INSERT INTO test_order VALUES (1, 'ORD-001', '星辰科技', '华东', 'PAID', 1200.00)");
             st.execute("INSERT INTO test_order VALUES (2, 'ORD-002', '远航贸易', '华东', 'PAID', 350.00)");
@@ -172,18 +173,18 @@ class MyBatisPageHelperIntegrationTest {
     void recursiveSearchWithPageHelper_filtersBothTotalCountAndPageItems() throws Exception {
         // 条件：(status IN ('PAID', 'SHIPPED')) AND (totalAmount >= 800 OR customerName LIKE '%贸易%')
         // 命中记录应为 ID 1 (PAID,1200), ID 2 (PAID,贸易), ID 3 (SHIPPED,890), ID 5 (SHIPPED,2600) 共 4 条
-        String json = """
-                [
-                  { "column": "status", "operator": "IN", "inputValue1": ["PAID", "SHIPPED"], "associationCondition": "AND" },
-                  {
-                    "data": [
-                      { "column": "totalAmount", "operator": ">=", "inputValue1": 800, "associationCondition": "OR" },
-                      { "column": "customerName", "operator": "LIKE", "inputValue1": "贸易" }
-                    ]
-                  }
-                ]
-                """;
-        List<FeatureSearchNode> nodes = MAPPER.readValue(json, new TypeReference<>() {});
+        String json = String.join("\n",
+        "[",
+        "  { \"column\": \"status\", \"operator\": \"IN\", \"inputValue1\": [\"PAID\", \"SHIPPED\"], \"associationCondition\": \"AND\" },",
+        "  {",
+        "    \"data\": [",
+        "      { \"column\": \"totalAmount\", \"operator\": \">=\", \"inputValue1\": 800, \"associationCondition\": \"OR\" },",
+        "      { \"column\": \"customerName\", \"operator\": \"LIKE\", \"inputValue1\": \"贸易\" }",
+        "    ]",
+        "  }",
+        "]"
+);
+        List<FeatureSearchNode> nodes = MAPPER.readValue(json, new TypeReference<List<FeatureSearchNode>>() {});
         FeatureSearchThreadLocal.setContext(new FeatureSearchContext("test_order", null, null, nodes, null));
 
         try (SqlSession session = sqlSessionFactory.openSession()) {
@@ -207,7 +208,7 @@ class MyBatisPageHelperIntegrationTest {
             // 第一次查华东（命中 1, 2, 5）
             List<FeatureSearchNode> east = MAPPER.readValue(
                     "[{\"column\":\"region\",\"operator\":\"=\",\"inputValue1\":\"华东\"}]",
-                    new TypeReference<>() {}
+                    new TypeReference<List<FeatureSearchNode>>() {}
             );
             FeatureSearchThreadLocal.setContext(new FeatureSearchContext("test_order", null, null, east, null));
             List<Map<String, Object>> eastRows = mapper.selectOrders(null);
@@ -216,7 +217,7 @@ class MyBatisPageHelperIntegrationTest {
             // 同一 SqlSession 下第二次改查华南（若 CacheKey 未重算会错误命中上面 3 条缓存！）
             List<FeatureSearchNode> south = MAPPER.readValue(
                     "[{\"column\":\"region\",\"operator\":\"=\",\"inputValue1\":\"华南\"}]",
-                    new TypeReference<>() {}
+                    new TypeReference<List<FeatureSearchNode>>() {}
             );
             FeatureSearchThreadLocal.setContext(new FeatureSearchContext("test_order", null, null, south, null));
             List<Map<String, Object>> southRows = mapper.selectOrders(null);
@@ -242,7 +243,7 @@ class MyBatisPageHelperIntegrationTest {
             // 尝试查询未在白名单中配置的 orderNo 字段，应被拦截
             List<FeatureSearchNode> forbidden = MAPPER.readValue(
                     "[{\"column\":\"orderNo\",\"operator\":\"=\",\"inputValue1\":\"ORD-001\"}]",
-                    new TypeReference<>() {}
+                    new TypeReference<List<FeatureSearchNode>>() {}
             );
             FeatureSearchThreadLocal.setContext(new FeatureSearchContext("test_order", null, null, forbidden, null));
             TestOrderMapper mapper = session.getMapper(TestOrderMapper.class);
@@ -318,7 +319,7 @@ class MyBatisPageHelperIntegrationTest {
             metaService.createField(extra);
 
             try {
-                var refreshed = resolver.resolveFieldMetadata("test_order");
+                Map<String, FieldMetadata> refreshed = resolver.resolveFieldMetadata("test_order");
                 assertThat(selectByCodeCalls.get()).isEqualTo(2);
                 assertThat(refreshed).containsKey("orderNoTmp");
                 assertThat(refreshed.get("orderNoTmp").getAllowedOperators()).containsExactlyInAnyOrder("=", "LIKE");

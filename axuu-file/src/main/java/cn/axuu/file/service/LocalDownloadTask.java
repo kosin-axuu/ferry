@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -39,7 +40,7 @@ public class LocalDownloadTask extends DownloadTask {
     public LocalDownloadTask(String id, String originFilePath, String filename, int threadCount,
                              FileProperties.Download config, FileService fileService) {
         super(id, originFilePath, filename, threadCount, config, fileService);
-        this.source = Path.of(originFilePath).toAbsolutePath().normalize();
+        this.source = Paths.get(originFilePath).toAbsolutePath().normalize();
     }
 
     /**

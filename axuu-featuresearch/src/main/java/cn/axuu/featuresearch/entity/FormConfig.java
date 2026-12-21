@@ -105,9 +105,10 @@ public class FormConfig {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof FormConfig that)) {
+        if (!(o instanceof FormConfig)) {
             return false;
         }
+        FormConfig that = (FormConfig) o;
         return Objects.equals(id, that.id)
                 && Objects.equals(code, that.code)
                 && Objects.equals(name, that.name)

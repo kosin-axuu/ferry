@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Collection;
 import java.util.Optional;
 
@@ -136,7 +137,7 @@ public interface FileService {
      * @return 路径
      */
     default Path resolve(FileMeta meta) {
-        return Path.of(meta.getStoragePath()).toAbsolutePath().normalize();
+        return Paths.get(meta.getStoragePath()).toAbsolutePath().normalize();
     }
 
     /**

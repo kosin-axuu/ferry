@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -68,7 +69,7 @@ public class FeatureSearchMetadataController {
     @DeleteMapping("/forms/{id}")
     public Map<String, Object> deleteForm(@PathVariable("id") Integer id) {
         metadataService.deleteForm(id);
-        return Map.of("deleted", true, "id", id);
+        return deleted(id);
     }
 
     // ==================== 表单字段配置 ====================
@@ -93,7 +94,7 @@ public class FeatureSearchMetadataController {
     @DeleteMapping("/fields/{id}")
     public Map<String, Object> deleteField(@PathVariable("id") Integer id) {
         metadataService.deleteField(id);
-        return Map.of("deleted", true, "id", id);
+        return deleted(id);
     }
 
     // ==================== 字段值选项映射 ====================
@@ -123,7 +124,7 @@ public class FeatureSearchMetadataController {
     @DeleteMapping("/options/{id}")
     public Map<String, Object> deleteOption(@PathVariable("id") Integer id) {
         metadataService.deleteOption(id);
-        return Map.of("deleted", true, "id", id);
+        return deleted(id);
     }
 
     // ==================== 配置记录 ====================
@@ -148,12 +149,22 @@ public class FeatureSearchMetadataController {
     @PutMapping("/records/{id}/default")
     public Map<String, Object> setDefaultRecord(@PathVariable("id") Integer id) {
         metadataService.setDefaultRecord(id);
-        return Map.of("updated", true, "defaultId", id);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("updated", true);
+        result.put("defaultId", id);
+        return result;
     }
 
     @DeleteMapping("/records/{id}")
     public Map<String, Object> deleteRecord(@PathVariable("id") Integer id) {
         metadataService.deleteRecord(id);
-        return Map.of("deleted", true, "id", id);
+        return deleted(id);
+    }
+
+    private static Map<String, Object> deleted(Integer id) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("deleted", true);
+        result.put("id", id);
+        return result;
     }
 }

@@ -1,6 +1,6 @@
 # axuu-sharding-example
 
-`axuu-sharding` 的官方演示宿主应用（原 `SpringBoot-Complex` 演示工程迁入并升级至 **Spring Boot 4 + ShardingSphere 5.4.0 + 原生 MyBatis**）。
+`axuu-sharding` 的官方演示宿主应用（原 `SpringBoot-Complex` 演示工程迁入并适配 **Java 8 + Spring Boot 2.7.18 + ShardingSphere 5.4.0 + 原生 MyBatis**）。
 
 ## 1. 演示内容
 

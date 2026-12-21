@@ -16,7 +16,7 @@ description = '文件下载、断点续传、秒传、分片上传 Spring Boot S
 dependencies {
     // Web 能力 provided：非 Web 服务引用本 starter 不会被拖进 Tomcat
     compileOnly libs.spring.boot.starter.web.pinned
-    compileOnly libs.jakarta.servlet.api
+    compileOnly libs.javax.servlet.api
     api libs.spring.boot.autoconfigure.pinned
     api libs.jackson.databind
     // 编译期生成 spring-configuration-metadata.json，IDE 里才能提示 axuu.file.*。
@@ -27,8 +27,7 @@ dependencies {
 
 // 验证脚本专用配置：只跑端到端冒烟，不进产物 jar，也不污染发布 POM。
 // 这里直接复用 main 的编译 classpath，不再手抄版本清单：上一版把 14 个 jar 逐个写死，
-// 升到 Spring Boot 4 / Spring Framework 7 时清单立刻烂掉（SF7 已删除 spring-jcl 构件，
-// 7.0.11 在 Central 上 404）。跟着 compileClasspath 走，以后换版本不用动这里。
+// 手抄依赖清单在 Spring 大版本升级时最容易腐烂。跟着 compileClasspath 走，换版本不用动这里。
 configurations {
     verify {
         canBeConsumed = false

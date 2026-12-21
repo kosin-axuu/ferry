@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -283,7 +284,7 @@ public class IngestService {
      * @throws IOException 文件不可读或摘要计算失败
      */
     public FileMeta importLocal(String filePath, String filename) throws IOException {
-        Path source = Path.of(filePath).toAbsolutePath().normalize();
+        Path source = Paths.get(filePath).toAbsolutePath().normalize();
         if (!Files.isRegularFile(source) || !Files.isReadable(source)) {
             throw new IOException("文件不存在或不可读: " + source);
         }

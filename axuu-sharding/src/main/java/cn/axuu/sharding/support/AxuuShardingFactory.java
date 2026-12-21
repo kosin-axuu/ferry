@@ -247,7 +247,7 @@ public final class AxuuShardingFactory {
     }
 
     private static boolean isBlank(String text) {
-        return text == null || text.isBlank();
+        return text == null || text.trim().isEmpty();
     }
 
     /**

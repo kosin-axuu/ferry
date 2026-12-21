@@ -3,7 +3,7 @@
 基于 **Apache ShardingSphere-JDBC 5.4.0 + 原生 MyBatis** 的双数据源隔离分库分表组件库。
 
 - **不强依赖 Spring Boot**：核心路由算法、`AxuuShardingFactory`、`GrayRoutingManager`、`AxuuRoutingDataSource`、`DatabaseDialect` 均支持纯 Java / 普通 Spring 直接调用；
-- **开箱即用的 Spring Boot 自动装配**：通过 `compileOnly` 提供可选自动装配，同时兼容 **Spring Boot 3.x** 与 **Spring Boot 4.x**，且内置 SnakeYAML 2.x 兼容补丁（无需降级宿主 SnakeYAML）；
+- **开箱即用的 Spring Boot 自动装配**：通过 `compileOnly` 提供可选自动装配，main 分支面向 **JDK 8 + Spring Boot 2.7.18**；
 - **主库零侵入**：所有 Bean 使用 `axuuSharding*` 独立命名且不标 `@Primary`，可与宿主主库的 MyBatis-Plus / JPA 和平共存；
 - **细粒度灰度切流与热回滚**：支持**表级独立配置、读写分离、SELECT / INSERT / UPDATE / DELETE 四类 SQL 独立路由、黑白名单、确定性百分比放量、双向双写与运行时零重启一键回滚**；
 - **主流多数据库兼容**：内置 **9 种数据库方言** 自动识别（MySQL、MariaDB、PostgreSQL、SQL Server、Oracle、达梦 DM、人大金仓 Kingbase、openGauss、H2）。
@@ -28,7 +28,8 @@ dependencies {
 }
 ```
 
-> 若宿主项目为 **Spring Boot 4.x** 且使用了 `io.spring.dependency-management` 插件，请在 `build.gradle` 中锁定 `com.sun.xml.bind` 为 `2.3.0`（与 Boot 4 的 `org.glassfish.jaxb:4.x` 坐标与包名完全隔离，零冲突）：
+> ShardingSphere 5.4.0 需要 JAXB 2.3.0。若宿主也使用 `io.spring.dependency-management`，请显式锁定
+> `com.sun.xml.bind:jaxb-impl` / `jaxb-core` 为 `2.3.0`：
 > ```groovy
 > configurations.configureEach {
 >     resolutionStrategy.eachDependency { details ->

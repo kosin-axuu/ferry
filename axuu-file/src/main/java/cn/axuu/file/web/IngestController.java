@@ -139,7 +139,7 @@ public class IngestController {
     public ResponseEntity<FileMeta> single(@RequestPart("file") MultipartFile file,
                                            @RequestParam(value = "filename", required = false) String filename)
             throws IOException {
-        String name = filename == null || filename.isBlank() ? file.getOriginalFilename() : filename;
+        String name = filename == null || filename.trim().isEmpty() ? file.getOriginalFilename() : filename;
         try (InputStream in = file.getInputStream()) {
             return ResponseEntity.ok(ingestService.store(name, file.getSize(), in));
         }

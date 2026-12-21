@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.InterceptorChain;
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.Ordered;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistration;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.lang.reflect.Field;
@@ -44,7 +46,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code axuu-featuresearch} Spring Boot 自动装配入口（兼容 Spring Boot 3.x / 4.x）。
+ * {@code axuu-featuresearch} Spring Boot 自动装配入口（main 分支兼容 Spring Boot 2.7 / JDK 8）。
  */
 @AutoConfiguration(afterName = {
         "org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration",
@@ -90,7 +92,7 @@ public class AxuuFeatureSearchAutoConfiguration {
             if (patterns == null || patterns.isEmpty()) {
                 registration.addUrlPatterns("/*");
             } else {
-                registration.addUrlPatterns(patterns.toArray(String[]::new));
+                registration.addUrlPatterns(patterns.toArray(new String[0]));
             }
             registration.setName("axuuFeatureSearchRequestCachingFilter");
             registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
@@ -110,7 +112,7 @@ public class AxuuFeatureSearchAutoConfiguration {
             return new WebMvcConfigurer() {
                 @Override
                 public void addInterceptors(InterceptorRegistry registry) {
-                    var registration = registry.addInterceptor(interceptor);
+                    InterceptorRegistration registration = registry.addInterceptor(interceptor);
                     List<String> includes = properties.getInterceptorPathPatterns();
                     if (includes != null && !includes.isEmpty()) {
                         registration.addPathPatterns(includes);
@@ -243,30 +245,30 @@ public class AxuuFeatureSearchAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<FormConfigMapper> axuuFormConfigMapper(ListableBeanFactory beanFactory,
-                                                                        AxuuFeatureSearchProperties properties) {
-            return createMapperFactoryBean(FormConfigMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
+        public FormConfigMapper axuuFormConfigMapper(ListableBeanFactory beanFactory,
+                                                     AxuuFeatureSearchProperties properties) {
+            return createMapper(FormConfigMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<FormFieldConfigMapper> axuuFormFieldConfigMapper(ListableBeanFactory beanFactory,
-                                                                                  AxuuFeatureSearchProperties properties) {
-            return createMapperFactoryBean(FormFieldConfigMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
+        public FormFieldConfigMapper axuuFormFieldConfigMapper(ListableBeanFactory beanFactory,
+                                                               AxuuFeatureSearchProperties properties) {
+            return createMapper(FormFieldConfigMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<FormFieldOptionMapper> axuuFormFieldOptionMapper(ListableBeanFactory beanFactory,
-                                                                                  AxuuFeatureSearchProperties properties) {
-            return createMapperFactoryBean(FormFieldOptionMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
+        public FormFieldOptionMapper axuuFormFieldOptionMapper(ListableBeanFactory beanFactory,
+                                                               AxuuFeatureSearchProperties properties) {
+            return createMapper(FormFieldOptionMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
         @ConditionalOnMissingBean
-        public MapperFactoryBean<ConfigRecordMapper> axuuConfigRecordMapper(ListableBeanFactory beanFactory,
-                                                                            AxuuFeatureSearchProperties properties) {
-            return createMapperFactoryBean(ConfigRecordMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
+        public ConfigRecordMapper axuuConfigRecordMapper(ListableBeanFactory beanFactory,
+                                                         AxuuFeatureSearchProperties properties) {
+            return createMapper(ConfigRecordMapper.class, resolveMetadataSqlSessionFactory(beanFactory, properties));
         }
 
         @Bean
@@ -315,7 +317,7 @@ public class AxuuFeatureSearchAutoConfiguration {
                 throw new IllegalStateException("未找到可用的 SqlSessionFactory，无法装配 axuu-featuresearch 元数据 Mapper");
             }
             String preferred = properties.getMetadataSqlSessionFactory();
-            if (preferred != null && !preferred.isBlank()) {
+            if (preferred != null && !preferred.trim().isEmpty()) {
                 SqlSessionFactory hit = factories.get(preferred.trim());
                 if (hit == null) {
                     throw new IllegalStateException("未找到指定的元数据 SqlSessionFactory Bean: " + preferred);
@@ -328,14 +330,12 @@ public class AxuuFeatureSearchAutoConfiguration {
             return factories.values().iterator().next();
         }
 
-        private <T> MapperFactoryBean<T> createMapperFactoryBean(Class<T> mapperInterface, SqlSessionFactory sqlSessionFactory) {
+        private <T> T createMapper(Class<T> mapperInterface, SqlSessionFactory sqlSessionFactory) {
             org.apache.ibatis.session.Configuration config = sqlSessionFactory.getConfiguration();
             if (!config.hasMapper(mapperInterface)) {
                 config.addMapper(mapperInterface);
             }
-            MapperFactoryBean<T> factoryBean = new MapperFactoryBean<>(mapperInterface);
-            factoryBean.setSqlSessionFactory(sqlSessionFactory);
-            return factoryBean;
+            return new SqlSessionTemplate(sqlSessionFactory).getMapper(mapperInterface);
         }
     }
 }

@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.test.context.TestPropertySource;
 
 import javax.sql.DataSource;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -151,7 +153,7 @@ class ShardingStarterH2IntegrationTest {
         }
 
         // 3) 2 个库都必须命中，且物理表总行数 = 80
-        assertEquals(Set.of("ds_0", "ds_1"), hitDbs);
+        assertEquals(new HashSet<>(Arrays.asList("ds_0", "ds_1")), hitDbs);
         assertTrue(hitPhysicalNodes.size() >= 12, "40 门课应分散落入多张物理表: " + hitPhysicalNodes);
 
         long totalPhysicalRows = physicalTemplate.sumAcrossShards("statements",
@@ -179,8 +181,8 @@ class ShardingStarterH2IntegrationTest {
         hintTestService.saveInSlot(3, "h-3", "only-in-slot-3");
         hintTestService.saveInSlot(0, "h-0", "only-in-slot-0");
 
-        assertEquals(List.of("only-in-slot-3"), hintTestService.listInSlot(3));
-        assertEquals(List.of("only-in-slot-0"), hintTestService.listInSlot(0));
+        assertEquals(Collections.singletonList("only-in-slot-3"), hintTestService.listInSlot(3));
+        assertEquals(Collections.singletonList("only-in-slot-0"), hintTestService.listInSlot(0));
 
         // 物理核对：slot=3 确实只写入 ds_1.hint_items_01
         Long countInDs1Tbl01 = physicalTemplate.executeOnSlot("hint_items", 3,

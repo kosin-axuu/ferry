@@ -107,7 +107,7 @@ public class FileAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "axuu.file.client", name = "enabled", havingValue = "true")
     public FileClient fileClient(FileProperties properties, ObjectProvider<ObjectMapper> objectMapper) {
-        if (properties.getClient().getBaseUrl() == null || properties.getClient().getBaseUrl().isBlank()) {
+        if (properties.getClient().getBaseUrl() == null || properties.getClient().getBaseUrl().trim().isEmpty()) {
             throw new IllegalStateException("axuu.file.client.enabled=true 时必须配置 "
                     + "axuu.file.client.base-url");
         }
@@ -168,8 +168,8 @@ public class FileAutoConfiguration {
             this.scheduler.scheduleWithFixedDelay(() -> {
                 try {
                     ingestService.purgeExpired();
-                    if (fileService instanceof LocalFileService local) {
-                        local.sweepStaleTempParts();
+                    if (fileService instanceof LocalFileService) {
+                        ((LocalFileService) fileService).sweepStaleTempParts();
                     }
                 } catch (RuntimeException ignored) {
                     // 清理失败不能拖垮调度线程，下个周期再来

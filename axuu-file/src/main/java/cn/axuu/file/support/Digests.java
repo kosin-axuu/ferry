@@ -34,7 +34,7 @@ public final class Digests {
      * @return 大写的可用算法名
      */
     public static String normalizeAlgorithm(String algorithm) {
-        if (algorithm == null || algorithm.isBlank()) {
+        if (algorithm == null || algorithm.trim().isEmpty()) {
             return DEFAULT_ALGORITHM;
         }
         String upper = algorithm.trim().toUpperCase(Locale.ROOT);

@@ -1,12 +1,12 @@
 package cn.axuu.featuresearch.filter;
 
 import cn.axuu.featuresearch.config.wrapper.RepeatableReadHttpServletRequestWrapper;
-import jakarta.servlet.Filter;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
-import jakarta.servlet.http.HttpServletRequest;
+import javax.servlet.Filter;
+import javax.servlet.FilterChain;
+import javax.servlet.ServletException;
+import javax.servlet.ServletRequest;
+import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,7 +49,7 @@ public class RequestCachingFilter implements Filter {
     public RequestCachingFilter(int maxCacheBytes, boolean requireTriggerHeader, String triggerHeaderName) {
         this.maxCacheBytes = maxCacheBytes > 0 ? maxCacheBytes : DEFAULT_MAX_CACHE_BYTES;
         this.requireTriggerHeader = requireTriggerHeader;
-        this.triggerHeaderName = (triggerHeaderName == null || triggerHeaderName.isBlank())
+        this.triggerHeaderName = (triggerHeaderName == null || triggerHeaderName.trim().isEmpty())
                 ? DEFAULT_TRIGGER_HEADER
                 : triggerHeaderName.trim();
     }
@@ -57,10 +57,11 @@ public class RequestCachingFilter implements Filter {
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain)
             throws IOException, ServletException {
-        if (!(servletRequest instanceof HttpServletRequest httpRequest)) {
+        if (!(servletRequest instanceof HttpServletRequest)) {
             filterChain.doFilter(servletRequest, servletResponse);
             return;
         }
+        HttpServletRequest httpRequest = (HttpServletRequest) servletRequest;
 
         if (httpRequest instanceof RepeatableReadHttpServletRequestWrapper) {
             filterChain.doFilter(httpRequest, servletResponse);
@@ -105,7 +106,7 @@ public class RequestCachingFilter implements Filter {
         // 若开启触发 Header 门控，则仅在前端显式携带触发 Header 时才缓存请求体，避免无关写接口的内存拷贝
         if (requireTriggerHeader) {
             String headerVal = request.getHeader(triggerHeaderName);
-            if (headerVal == null || headerVal.isBlank()
+            if (headerVal == null || headerVal.trim().isEmpty()
                     || "false".equalsIgnoreCase(headerVal.trim())
                     || "0".equals(headerVal.trim())) {
                 return false;
@@ -113,7 +114,7 @@ public class RequestCachingFilter implements Filter {
         }
 
         String contentType = request.getContentType();
-        if (contentType == null || contentType.isBlank()) {
+        if (contentType == null || contentType.trim().isEmpty()) {
             return false;
         }
         String mediaType = contentType.toLowerCase(Locale.ROOT);

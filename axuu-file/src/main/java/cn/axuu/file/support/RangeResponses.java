@@ -61,11 +61,11 @@ public final class RangeResponses {
             return ResponseEntity.notFound().build();
         }
         long total = Files.size(file);
-        String mime = contentType != null && !contentType.isBlank()
+        String mime = contentType != null && !contentType.trim().isEmpty()
                 ? contentType : FileNames.probeContentType(file);
         String disposition = disposition(filename, inline);
 
-        if (rangeHeader == null || rangeHeader.isBlank()) {
+        if (rangeHeader == null || rangeHeader.trim().isEmpty()) {
             return ResponseEntity.ok()
                     .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                     .header(HttpHeaders.CONTENT_TYPE, mime)

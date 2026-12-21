@@ -13,7 +13,7 @@ import cn.axuu.file.web.DownloadController;
 import cn.axuu.file.web.IngestController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
-import jakarta.servlet.MultipartConfigElement;
+import javax.servlet.MultipartConfigElement;
 import org.apache.catalina.Context;
 import org.apache.catalina.Wrapper;
 import org.apache.catalina.startup.Tomcat;
@@ -28,18 +28,21 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UnsupportedEncodingException;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
-import java.net.URI;
+import java.net.URL;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,7 +58,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class FileWebVerify {
 
     static final ObjectMapper OM = new ObjectMapper();
-    static final HttpClient HTTP = HttpClient.newHttpClient();
     static int passed;
     static int failed;
     static byte[] payload;
@@ -145,7 +147,7 @@ public class FileWebVerify {
         Path file = base.resolve("hello.bin");
         Files.write(file, payload);
         Optional<FileMeta> before = client.findByDigest(file);
-        check("unknown digest misses", before.isEmpty(), before.toString());
+        check("unknown digest misses", !before.isPresent(), before.toString());
         FileMeta meta = client.upload(file);
         check("upload returned file id", meta != null && meta.getFileId() != null, String.valueOf(meta));
         check("server size matches", meta.getSize() == payload.length, meta.getSize() + " vs " + payload.length);
@@ -153,7 +155,7 @@ public class FileWebVerify {
         FileMeta again = client.upload(file);
         check("second upload hits instant", again.getFileId().equals(meta.getFileId()),
                 again.getFileId() + " vs " + meta.getFileId());
-        byte[] stored = Files.readAllBytes(Path.of(meta.getStoragePath()));
+        byte[] stored = Files.readAllBytes(Paths.get(meta.getStoragePath()));
         check("stored bytes identical", Arrays.equals(stored, payload), stored.length + " bytes");
     }
 
@@ -186,7 +188,7 @@ public class FileWebVerify {
         }
         FileMeta meta = reborn.complete(s2.getUploadId());
         check("merged size matches", meta.getSize() == data.length, meta.getSize() + " vs " + data.length);
-        byte[] stored = Files.readAllBytes(Path.of(meta.getStoragePath()));
+        byte[] stored = Files.readAllBytes(Paths.get(meta.getStoragePath()));
         check("resumed upload identical", Arrays.equals(stored, data), stored.length + " bytes");
     }
 
@@ -195,9 +197,9 @@ public class FileWebVerify {
     static void restDownload(String root, DownloadManager manager) throws Exception {
         section("11. REST 下载与 Range 取回");
         String url = "http://127.0.0.1:" + srcPort + "/big.bin";
-        HttpResponse<String> start = postForm(root + "/api/download/start?originFilePath=" + enc(url)
+        Response<String> start = postForm(root + "/api/download/start?originFilePath=" + enc(url)
                 + "&filename=" + enc("从服务端.bin") + "&taskId=web-dl-1");
-        check("start accepted", start.statusCode() == 200, "HTTP " + start.statusCode() + " " + start.body());
+        check("start accepted", start.status == 200, "HTTP " + start.status + " " + start.body);
         String id = OM.readTree(start.body()).path("taskId").asText();
         check("taskId echoed", "web-dl-1".equals(id), id);
         String status = "";
@@ -209,31 +211,31 @@ public class FileWebVerify {
             Thread.sleep(100);
         }
         check("download completed", "completed".equals(status), status);
-        HttpResponse<byte[]> full = getBytes(root + "/api/download/" + id + "/file");
-        check("full file 200", full.statusCode() == 200, "HTTP " + full.statusCode());
+        Response<byte[]> full = getBytes(root + "/api/download/" + id + "/file");
+        check("full file 200", full.status == 200, "HTTP " + full.status);
         check("full bytes identical", Arrays.equals(full.body(), payload),
                 full.body().length + " vs " + payload.length);
         check("filename not mangled", header(full, "Content-Disposition").contains("%E4%BB%8E"),
                 header(full, "Content-Disposition"));
-        HttpResponse<byte[]> ranged = getWith(root + "/api/download/" + id + "/file", "bytes=1000-1999");
-        check("range returns 206", ranged.statusCode() == 206, "HTTP " + ranged.statusCode());
+        Response<byte[]> ranged = getWith(root + "/api/download/" + id + "/file", "bytes=1000-1999");
+        check("range returns 206", ranged.status == 206, "HTTP " + ranged.status);
         check("Content-Range echoes the window", header(ranged, "Content-Range")
                 .equals("bytes 1000-1999/" + payload.length), header(ranged, "Content-Range"));
         check("Content-Length matches slice", header(ranged, "Content-Length").equals("1000"),
                 header(ranged, "Content-Length"));
         check("range slice identical", Arrays.equals(ranged.body(), Arrays.copyOfRange(payload, 1000, 2000)),
                 ranged.body().length + " bytes");
-        HttpResponse<byte[]> unsat = getWith(root + "/api/download/" + id + "/file", "bytes=99999999999-");
-        check("out-of-range rejected", unsat.statusCode() == 416, "HTTP " + unsat.statusCode());
-        HttpResponse<String> prog = get(root + "/api/download/" + id + "/progress");
-        check("progress dto exposed", prog.statusCode() == 200
+        Response<byte[]> unsat = getWith(root + "/api/download/" + id + "/file", "bytes=99999999999-");
+        check("out-of-range rejected", unsat.status == 416, "HTTP " + unsat.status);
+        Response<String> prog = get(root + "/api/download/" + id + "/progress");
+        check("progress dto exposed", prog.status == 200
                 && OM.readTree(prog.body()).path("progress").asInt() == 100, prog.body());
     }
 
     static void restFileLookup(String root) throws Exception {
         section("12. 仓库查询接口");
-        HttpResponse<String> list = get(root + "/api/file/list");
-        check("file list ok", list.statusCode() == 200, "HTTP " + list.statusCode());
+        Response<String> list = get(root + "/api/file/list");
+        check("file list ok", list.status == 200, "HTTP " + list.status);
         check("uploaded files listed", list.body().contains("hello.bin") && list.body().contains("resume.bin"),
                 list.body().length() + " chars");
         String digest;
@@ -242,10 +244,10 @@ public class FileWebVerify {
         } catch (Exception e) {
             digest = "";
         }
-        HttpResponse<String> check2 = get(root + "/api/file/check?digest=" + enc(digest));
-        check("check by digest found", check2.statusCode() == 200, "HTTP " + check2.statusCode());
-        HttpResponse<String> miss = get(root + "/api/file/check?digest=" + enc("deadbeef"));
-        check("check by unknown digest 404", miss.statusCode() == 404, "HTTP " + miss.statusCode());
+        Response<String> check2 = get(root + "/api/file/check?digest=" + enc(digest));
+        check("check by digest found", check2.status == 200, "HTTP " + check2.status);
+        Response<String> miss = get(root + "/api/file/check?digest=" + enc("deadbeef"));
+        check("check by unknown digest 404", miss.status == 404, "HTTP " + miss.status);
     }
 
     // ---------- 13. 配置错误要在启动时炸，而不是运行时 NPE ----------
@@ -339,29 +341,98 @@ public class FileWebVerify {
         return Arrays.copyOfRange(data, (int) off, (int) off + Math.max(0, len));
     }
 
-    static HttpResponse<String> get(String url) throws Exception {
-        return HTTP.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    static Response<String> get(String url) throws Exception {
+        RawResponse raw = execute("GET", url, null);
+        return new Response<>(raw.status, new String(raw.body, StandardCharsets.UTF_8), raw.headers);
     }
 
-    static HttpResponse<byte[]> getBytes(String url) throws Exception {
-        return HTTP.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
-                HttpResponse.BodyHandlers.ofByteArray());
+    static Response<byte[]> getBytes(String url) throws Exception {
+        RawResponse raw = execute("GET", url, null);
+        return new Response<>(raw.status, raw.body, raw.headers);
     }
 
-    static HttpResponse<byte[]> getWith(String url, String range) throws Exception {
-        return HTTP.send(HttpRequest.newBuilder(URI.create(url)).header("Range", range).GET().build(),
-                HttpResponse.BodyHandlers.ofByteArray());
+    static Response<byte[]> getWith(String url, String range) throws Exception {
+        RawResponse raw = execute("GET", url, range);
+        return new Response<>(raw.status, raw.body, raw.headers);
     }
 
-    static HttpResponse<String> postForm(String url) throws Exception {
-        return HTTP.send(HttpRequest.newBuilder(URI.create(url))
-                .POST(HttpRequest.BodyPublishers.noBody()).build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    static Response<String> postForm(String url) throws Exception {
+        RawResponse raw = execute("POST", url, null);
+        return new Response<>(raw.status, new String(raw.body, StandardCharsets.UTF_8), raw.headers);
     }
 
-    static String header(HttpResponse<?> resp, String name) {
-        return resp.headers().firstValue(name).orElse("");
+    static String header(Response<?> resp, String name) {
+        for (Map.Entry<String, List<String>> entry : resp.headers.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)
+                    && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                return entry.getValue().get(0);
+            }
+        }
+        return "";
+    }
+
+    private static RawResponse execute(String method, String url, String range) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(15000);
+            connection.setInstanceFollowRedirects(true);
+            if (range != null) {
+                connection.setRequestProperty("Range", range);
+            }
+            if ("POST".equals(method)) {
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(0);
+            }
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            return new RawResponse(status, readAll(stream), connection.getHeaderFields());
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        if (in == null) {
+            return new byte[0];
+        }
+        try (InputStream input = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private static final class RawResponse {
+        private final int status;
+        private final byte[] body;
+        private final Map<String, List<String>> headers;
+
+        private RawResponse(int status, byte[] body, Map<String, List<String>> headers) {
+            this.status = status;
+            this.body = body;
+            this.headers = headers;
+        }
+    }
+
+    private static final class Response<T> {
+        private final int status;
+        private final T body;
+        private final Map<String, List<String>> headers;
+
+        private Response(int status, T body, Map<String, List<String>> headers) {
+            this.status = status;
+            this.body = body;
+            this.headers = headers;
+        }
+
+        private T body() {
+            return body;
+        }
     }
 
     static boolean nonNull(AnnotationConfigWebApplicationContext wac, Class<?> type) {
@@ -385,7 +456,11 @@ public class FileWebVerify {
     }
 
     static String enc(String v) {
-        return URLEncoder.encode(v, StandardCharsets.UTF_8);
+        try {
+            return URLEncoder.encode(v, StandardCharsets.UTF_8.name());
+        } catch (UnsupportedEncodingException e) {
+            throw new AssertionError("JVM 不支持 UTF-8", e);
+        }
     }
 
     static void section(String title) {

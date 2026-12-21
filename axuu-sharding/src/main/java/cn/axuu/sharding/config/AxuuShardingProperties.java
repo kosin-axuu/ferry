@@ -366,7 +366,7 @@ public class AxuuShardingProperties {
         }
 
         public String resolvedTablePrefix(String logicTable) {
-            return (tablePrefix == null || tablePrefix.isBlank()) ? logicTable + "_" : tablePrefix;
+            return (tablePrefix == null || tablePrefix.trim().isEmpty()) ? logicTable + "_" : tablePrefix;
         }
     }
 

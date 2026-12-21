@@ -2,6 +2,8 @@
 
 文件能力 Spring Boot Starter：**大文件分片下载、断点续传、秒传、分片上传续传**。引入依赖即可注入使用，默认零配置。
 
+> 当前 `main` 分支基线为 **JDK 8 + Spring Boot 2.7.18 + javax.servlet 4.0**。
+
 ## 目录
 
 - [它能做什么](#它能做什么)
@@ -49,7 +51,7 @@ dependencies {
 </dependency>
 ```
 
-> spring-boot-starter-web 与 jakarta.servlet-api 都是 **provided**，
+> spring-boot-starter-web 与 javax.servlet-api 都是 **provided**，
 > 只有真正需要内置 REST 接口时才需要它们。纯后台服务引用本模块不会被强行拖进 Tomcat。
 
 引入后 Spring Boot 通过 `META-INF/spring/...AutoConfiguration.imports` 自动装配，不需要任何配置。
@@ -240,7 +242,7 @@ fileClient.uploadSingle(Path.of("D:/notes.txt"));
 下次 `upload` 同一个文件时服务端按摘要认得这个会话，会返回同样的 uploadId 和已收分片清单，
 因此只补没传上去的那几片——这就是上传侧的断点续传。
 
-只用 JDK 自带的 `java.net.http.HttpClient`，不额外拖 okhttp / feign。
+只用 JDK 8 自带的 `HttpURLConnection`，不额外拖 okhttp / feign。
 
 ## 取回文件（Range 支持）
 

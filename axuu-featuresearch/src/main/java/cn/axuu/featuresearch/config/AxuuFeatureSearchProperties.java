@@ -6,6 +6,8 @@ import cn.axuu.featuresearch.util.FeatureSearchSqlBuilder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -68,17 +70,17 @@ public class AxuuFeatureSearchProperties {
     /**
      * RequestCachingFilter 拦截的 Servlet URL 匹配模式（默认 {@code /*}）。
      */
-    private List<String> filterUrlPatterns = new ArrayList<>(List.of("/*"));
+    private List<String> filterUrlPatterns = new ArrayList<>(Collections.singletonList("/*"));
 
     /**
      * Spring MVC 拦截器生效路径（默认 {@code /**}）。
      */
-    private List<String> interceptorPathPatterns = new ArrayList<>(List.of("/**"));
+    private List<String> interceptorPathPatterns = new ArrayList<>(Collections.singletonList("/**"));
 
     /**
      * Spring MVC 拦截器排除路径。
      */
-    private List<String> interceptorExcludePatterns = new ArrayList<>(List.of("/error", "/actuator/**"));
+    private List<String> interceptorExcludePatterns = new ArrayList<>(Arrays.asList("/error", "/actuator/**"));
 
     /**
      * 是否自动注册元数据管理 Mapper 与 Service（默认开启）。

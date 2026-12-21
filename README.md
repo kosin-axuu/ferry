@@ -7,6 +7,9 @@ Java 后端能力集合仓库（Gradle 多模块，Groovy DSL）。当前包含*
 
 所有 Java 模块都是 `cn.axuu` 组下的独立构件，可以被仓库外的项目单独引用。
 
+> **分支约定**：`main` 分支面向 **JDK 8 + Spring Boot 2.7.18**；`master` 分支继续维护
+> **JDK 17 + Spring Boot 4**。两条分支的依赖基线、Servlet 命名空间和自动装配实现不要互相合并。
+
 ---
 
 ## 模块一览
@@ -36,14 +39,14 @@ axuu-file-example-web  ──HTTP──▶  axuu-file-example        ──proje
 
 | | 版本 | 说明 |
 | --- | --- | --- |
-| JDK | 17 | `options.release = 17` 强制锁定，防止高版本 JDK 链到不该用的 API |
-| Gradle | 9.8.0（wrapper） | 见 `gradle/wrapper/gradle-wrapper.properties` |
-| Spring Boot | 4.0.10 | 由版本目录统一管理 |
-| Spring Framework | 7.x | 随 Boot 4 |
+| JDK | 8（产物字节码 52） | `options.release = 8` 强制锁定，防止链接 JDK 9+ API |
+| Gradle | 8.10.2（wrapper） | Boot 2.7 插件与 Gradle 9 不兼容，因此 main 分支固定在 8.10.2 |
+| Spring Boot | 2.7.18 | 由版本目录统一管理 |
+| Spring Framework | 5.3.x | 随 Boot 2.7 |
 | Vue / Pinia / Vite | 3.5 / 4 / 8 | 前端在 `axuu-file-example-web` |
 
-⚠️ **Spring Boot 4 的 Gradle 插件要求 Gradle ≥ 8.14**，旧 wrapper 会在配置阶段直接失败并报
-`Spring Boot plugin requires Gradle 8.x (8.14 or later) or 9.x`。这就是本仓库 wrapper 升到 9.8.0 的原因。
+⚠️ 本分支不能再把 wrapper 升回 Gradle 9：Spring Boot 2.7 的 Gradle 插件在 Gradle 9 上会在依赖解析阶段
+报 `LenientConfiguration.getFiles()` 相关错误。JDK 17 / Boot 4 的同等实现请切到 `master` 分支。
 
 ---
 
@@ -106,8 +109,8 @@ wangrmPassword=你的密码
 
 ```toml
 [versions]
-springBoot = "4.0.10"
-mybatisStarter = "4.1.0"
+springBoot = "2.7.18"
+mybatisStarter = "2.3.2"
 ...
 ```
 
@@ -121,7 +124,7 @@ implementation libs.spring.boot.starter.web
 两个刻意的选择：
 
 1. **用 Gradle 原生 `platform()` 导入 BOM，不引 `io.spring.dependency-management` 插件。**
-   那个插件会在 configuration 解析完成之后回改依赖属性，Gradle 8 报 deprecation、Gradle 9 直接报错。
+   那个插件会在 configuration 解析完成之后回改依赖属性，与新版 Gradle 的兼容性也不稳定。
 2. **库模块（`axuu-file`）不导入 BOM，而是写死具体版本。**
    库一旦把 BOM 带进 `api`/`implementation`，发布出的 POM 里会多一段 `dependencyManagement`，
    反过来干扰调用方的版本解析。统一版本是应用的事，库只报告自己要什么。
@@ -168,13 +171,13 @@ axuu-file  →  :axuu-file  →  cn.axuu:axuu-file  →  包 cn.axuu.file
 Gradle 找不到对应目录时**不报错**，只是该项目没有 `build.gradle`、没有任务——被静默构建成一个空壳，
 构建照样"成功"但什么都没编。要么目录名和模块名一致，要么显式写 `project(":x").projectDir = file("y")`。
 
-**② Spring Boot 4 不再传递 Jackson 2。**
-Boot 4 默认改用 Jackson 3（`tools.jackson`）。凡是用 `com.fasterxml.jackson.databind.ObjectMapper`
-的模块都必须自己声明 `libs.jackson.databind`，否则是"程序包不存在"。
+**② JDK 8 分支禁止使用 Java 9+ 语言特性与 API。**
+不要用 `var`、`record`、模式匹配 `instanceof`、switch 箭头表达式、文本块、`List.of`、`Map.of`、
+`Stream.toList()`、`String.isBlank()`、`Path.of()`、`HttpClient` 等；根构建的 `options.release = 8`
+会在编译期拦截遗漏。
 
-**③ Spring Framework 7 删掉了 `spring-jcl` 构件，也删了 `ContentCachingRequestWrapper` 的单参构造器。**
-凡是手抄一份依赖清单的地方都会烂掉。`axuu-file` 的验证配置因此改成继承 `compileClasspath`，
-不再维护手工清单。
+**③ Servlet 命名空间使用 `javax.servlet`。**
+Boot 2.7 对应 Servlet 4.0；不能出现 `jakarta.servlet`，否则会在宿主容器启动时出现类加载或 Bean 装配失败。
 
 **④ `spring.servlet.multipart.max-file-size` 默认只有 1MB。**
 分片上传会在这之前被容器拒掉，报 **500** 且看不出跟大小有关。见 `axuu-file-example/README.md`。
@@ -261,7 +264,7 @@ ferry/
 ├── gradle.properties          JVM 参数、并行、构建缓存
 ├── gradle/
 │   ├── libs.versions.toml     全仓库唯一的版本来源
-│   └── wrapper/               Gradle 9.8.0
+│   └── wrapper/               Gradle 8.10.2
 ├── axuu-file/                 文件传输组件（库，不产 bootJar）
 ├── axuu-file-example/         文件传输宿主应用（产 bootJar）
 ├── axuu-file-example-web/     Vue 3 控制台（独立 npm 工程，不在 Gradle 里）

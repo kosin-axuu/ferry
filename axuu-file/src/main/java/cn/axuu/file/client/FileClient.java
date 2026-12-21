@@ -8,16 +8,18 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
-import java.net.URI;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +35,7 @@ import java.util.function.IntConsumer;
  * 远端 axuu-file 服务的调用端：把「算摘要 -&gt; 秒传探测 -&gt; 只补缺失分片 -&gt; 合并」整条流程
  * 收进一个方法，业务侧一句 {@code client.upload(path)} 就完事。
  * <p>
- * 只用 JDK 自带的 {@code java.net.http.HttpClient} 加已有的 Jackson，不额外拖 OkHttp / feign。
+ * 只用 JDK 8 自带的 {@link HttpURLConnection} 加已有的 Jackson，不额外拖 OkHttp / feign。
  * <p>
  * <b>为什么重传同一个文件不用从头再来</b>：init 带的是整文件摘要，服务端认得这个摘要就返回
  * 同一个 uploadId 和已收分片清单，客户端只补 {@code missingChunks} 里那几个序号。
@@ -50,35 +52,32 @@ public class FileClient {
     private static final int MAX_ERROR_BODY = 8 * 1024;
     private static final int COPY_BUFFER = 64 * 1024;
 
-    private final HttpClient http;
     private final ObjectMapper mapper;
     private final String baseUrl;
     private final long chunkSize;
     private final int parallelism;
     private final int maxRetries;
+    private final int connectTimeout;
     private final int readTimeout;
     private final String digestAlgorithm;
     private final String apiPath;
 
     public FileClient(FileProperties.Client config, ObjectMapper objectMapper) {
-        if (config == null || config.getBaseUrl() == null || config.getBaseUrl().isBlank()) {
+        if (config == null || config.getBaseUrl() == null || config.getBaseUrl().trim().isEmpty()) {
             throw new IllegalArgumentException("axuu.file.client.base-url 不能为空");
         }
         this.baseUrl = config.getBaseUrl().replaceAll("/+$", "");
         this.chunkSize = config.getChunkSize();
         this.parallelism = config.getParallelism();
         this.maxRetries = config.getMaxRetries();
+        this.connectTimeout = Math.max(1000, config.getConnectTimeout());
         this.readTimeout = Math.max(1000, config.getReadTimeout());
         this.digestAlgorithm = Digests.normalizeAlgorithm(config.getDigestAlgorithm());
-        String api = config.getApiPath() == null || config.getApiPath().isBlank() ? "/api/file" : config.getApiPath();
+        String api = config.getApiPath() == null || config.getApiPath().trim().isEmpty() ? "/api/file" : config.getApiPath();
         this.apiPath = "/" + api.replaceAll("^/+", "").replaceAll("/+$", "");
         // 副本并放宽未知字段：服务端将来加字段不该打断旧客户端
         this.mapper = (objectMapper == null ? new ObjectMapper() : objectMapper).copy()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        this.http = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(Math.max(1000, config.getConnectTimeout())))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
     }
 
     /**
@@ -90,12 +89,12 @@ public class FileClient {
      */
     public Optional<FileMeta> findByDigest(Path file) throws IOException {
         String url = baseUrl + apiPath + "/check?digest=" + enc(Digests.hexOf(file, digestAlgorithm));
-        HttpResponse<byte[]> resp = send(request(url).GET().build());
-        if (resp.statusCode() == 404) {
+        Response resp = sendGet(url);
+        if (resp.status == 404) {
             return Optional.empty();
         }
         require2xx(resp, "秒传查重失败");
-        return Optional.of(mapper.readValue(resp.body(), FileMeta.class));
+        return Optional.of(mapper.readValue(resp.body, FileMeta.class));
     }
 
     /**
@@ -108,15 +107,15 @@ public class FileClient {
      */
     public UploadSession init(Path file, String filename) throws IOException {
         long size = Files.size(file);
-        String name = filename == null || filename.isBlank() ? file.getFileName().toString() : filename;
+        String name = filename == null || filename.trim().isEmpty() ? file.getFileName().toString() : filename;
         String url = baseUrl + apiPath + "/upload/init"
                 + "?digest=" + enc(Digests.hexOf(file, digestAlgorithm))
                 + "&filename=" + enc(name)
                 + "&size=" + size
                 + "&chunkSize=" + chunkSize;
-        HttpResponse<byte[]> resp = send(postEmpty(url));
+        Response resp = postEmpty(url);
         require2xx(resp, "初始化上传会话失败");
-        return mapper.readValue(resp.body(), UploadSession.class);
+        return mapper.readValue(resp.body, UploadSession.class);
     }
 
     /**
@@ -128,12 +127,12 @@ public class FileClient {
      */
     public UploadSession status(String uploadId) throws IOException {
         String url = baseUrl + apiPath + "/upload/" + enc(uploadId);
-        HttpResponse<byte[]> resp = send(request(url).GET().build());
-        if (resp.statusCode() == 404) {
+        Response resp = sendGet(url);
+        if (resp.status == 404) {
             throw new IOException("上传会话不存在或已过期: " + uploadId);
         }
         require2xx(resp, "查询上传进度失败");
-        return mapper.readValue(resp.body(), UploadSession.class);
+        return mapper.readValue(resp.body, UploadSession.class);
     }
 
     /**
@@ -153,7 +152,7 @@ public class FileClient {
                 throw new IOException("上传分片 " + index + " 被中断");
             }
             try {
-                HttpResponse<byte[]> resp = send(postMultipart(url, body));
+                Response resp = postMultipart(url, body);
                 require2xx(resp, "上传分片 " + index + " 失败");
                 return;
             } catch (IOException e) {
@@ -171,9 +170,9 @@ public class FileClient {
      * @throws IOException 合并失败
      */
     public FileMeta complete(String uploadId) throws IOException {
-        HttpResponse<byte[]> resp = send(postEmpty(baseUrl + apiPath + "/upload/" + enc(uploadId) + "/complete"));
+        Response resp = postEmpty(baseUrl + apiPath + "/upload/" + enc(uploadId) + "/complete");
         require2xx(resp, "合并上传分片失败");
-        return mapper.readValue(resp.body(), FileMeta.class);
+        return mapper.readValue(resp.body, FileMeta.class);
     }
 
     /**
@@ -183,9 +182,9 @@ public class FileClient {
      * @throws IOException 请求失败
      */
     public void abort(String uploadId) throws IOException {
-        HttpResponse<byte[]> resp = send(request(baseUrl + apiPath + "/upload/" + enc(uploadId)).DELETE().build());
-        if (!is2xx(resp.statusCode())) {
-            throw new IOException("放弃上传会话失败: HTTP " + resp.statusCode());
+        Response resp = send("DELETE", baseUrl + apiPath + "/upload/" + enc(uploadId), null, null);
+        if (!is2xx(resp.status)) {
+            throw new IOException("放弃上传会话失败: HTTP " + resp.status);
         }
     }
 
@@ -239,9 +238,9 @@ public class FileClient {
     public FileMeta uploadSingle(Path file) throws IOException {
         String name = file.getFileName().toString();
         String url = baseUrl + apiPath + "/upload/single?filename=" + enc(name);
-        HttpResponse<byte[]> resp = send(postMultipart(url, multipart("file", name, Files.readAllBytes(file))));
+        Response resp = postMultipart(url, multipart("file", name, Files.readAllBytes(file)));
         require2xx(resp, "整文件直传失败");
-        return mapper.readValue(resp.body(), FileMeta.class);
+        return mapper.readValue(resp.body, FileMeta.class);
     }
 
     /**
@@ -297,7 +296,9 @@ public class FileClient {
                     f.get();
                 } catch (ExecutionException e) {
                     Throwable cause = e.getCause() == null ? e : e.getCause();
-                    throw cause instanceof IOException io ? io : new IOException(cause.getMessage(), cause);
+                    throw cause instanceof IOException
+                            ? (IOException) cause
+                            : new IOException(cause.getMessage(), cause);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new IOException("上传被中断", e);
@@ -327,9 +328,11 @@ public class FileClient {
         long off = (long) index * size;
         int len = (int) Math.max(0L, Math.min(size, fileSize - off));
         byte[] out = new byte[len];
-        try (var in = Files.newInputStream(file)) {
-            in.skipNBytes(off);
-            in.readNBytes(out, 0, len);
+        try (RandomAccessFile in = new RandomAccessFile(file.toFile(), "r")) {
+            in.seek(off);
+            in.readFully(out);
+        } catch (EOFException e) {
+            throw new IOException("文件在分片读取期间被截断: " + file, e);
         }
         return out;
     }
@@ -354,29 +357,66 @@ public class FileClient {
         }
     }
 
-    private HttpRequest.Builder request(String url) {
-        return HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofMillis(readTimeout))
-                .header("Accept", "application/json");
+    private Response sendGet(String url) throws IOException {
+        return send("GET", url, null, null);
     }
 
-    private HttpRequest postEmpty(String url) {
-        return request(url).POST(HttpRequest.BodyPublishers.noBody()).build();
+    private Response postEmpty(String url) throws IOException {
+        return send("POST", url, null, null);
     }
 
-    private HttpRequest postMultipart(String url, byte[] body) {
-        return request(url)
-                .header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                .build();
+    private Response postMultipart(String url, byte[] body) throws IOException {
+        return send("POST", url, "multipart/form-data; boundary=" + BOUNDARY, body);
     }
 
-    private HttpResponse<byte[]> send(HttpRequest request) throws IOException {
+    private Response send(String method, String url, String contentType, byte[] requestBody) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
-            return http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("请求被中断: " + request.uri(), e);
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(connectTimeout);
+            connection.setReadTimeout(readTimeout);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            if (contentType != null) {
+                connection.setRequestProperty("Content-Type", contentType);
+            }
+            if (requestBody != null) {
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(requestBody.length);
+                try (OutputStream out = connection.getOutputStream()) {
+                    out.write(requestBody);
+                }
+            }
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            return new Response(status, readAll(stream));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        if (in == null) {
+            return new byte[0];
+        }
+        try (InputStream input = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[COPY_BUFFER];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private static final class Response {
+
+        private final int status;
+        private final byte[] body;
+
+        private Response(int status, byte[] body) {
+            this.status = status;
+            this.body = body;
         }
     }
 
@@ -390,13 +430,13 @@ public class FileClient {
         return code >= 200 && code < 300;
     }
 
-    private static void require2xx(HttpResponse<byte[]> resp, String what) throws IOException {
-        if (is2xx(resp.statusCode())) {
+    private static void require2xx(Response resp, String what) throws IOException {
+        if (is2xx(resp.status)) {
             return;
         }
-        byte[] body = resp.body() == null ? new byte[0] : resp.body();
+        byte[] body = resp.body == null ? new byte[0] : resp.body;
         String text = new String(body, 0, Math.min(body.length, MAX_ERROR_BODY), StandardCharsets.UTF_8);
-        throw new IOException(what + ": HTTP " + resp.statusCode() + " " + text);
+        throw new IOException(what + ": HTTP " + resp.status + " " + text);
     }
 
     /**
@@ -408,7 +448,11 @@ public class FileClient {
     }
 
     private static String enc(String v) {
-        return URLEncoder.encode(v, StandardCharsets.UTF_8);
+        try {
+            return URLEncoder.encode(v, StandardCharsets.UTF_8.name());
+        } catch (UnsupportedEncodingException e) {
+            throw new AssertionError("JVM 不支持 UTF-8", e);
+        }
     }
 
     /**

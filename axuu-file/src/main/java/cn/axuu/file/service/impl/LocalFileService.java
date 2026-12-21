@@ -17,6 +17,7 @@ import java.io.OutputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -31,6 +32,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 本地磁盘版文件仓库。
@@ -82,7 +85,7 @@ public class LocalFileService implements FileService {
         // 没有 MVC 环境时（纯后台任务）容器里可能没有 ObjectMapper，兜一个
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.digestAlgorithm = Digests.normalizeAlgorithm(properties.getIngest().getDigestAlgorithm());
-        this.baseDir = Path.of(properties.getIngest().getBaseDir()).toAbsolutePath().normalize();
+        this.baseDir = Paths.get(properties.getIngest().getBaseDir()).toAbsolutePath().normalize();
         this.filesDir = this.baseDir.resolve("files");
         this.partsDir = this.baseDir.resolve("parts");
         this.registryPath = this.baseDir.resolve("index").resolve(REGISTRY_FILE);
@@ -223,7 +226,7 @@ public class LocalFileService implements FileService {
             scheduleFlush();
             return hit;
         }
-        if (meta.getFileId() == null || meta.getFileId().isBlank()) {
+        if (meta.getFileId() == null || meta.getFileId().trim().isEmpty()) {
             meta.setFileId(newFileId());
         }
         Files.createDirectories(filesDir);
@@ -238,7 +241,7 @@ public class LocalFileService implements FileService {
         meta.setDigest(digest);
         meta.setDigestAlgorithm(digestAlgorithm);
         meta.setSize(Files.size(target));
-        if (meta.getContentType() == null || meta.getContentType().isBlank()) {
+        if (meta.getContentType() == null || meta.getContentType().trim().isEmpty()) {
             meta.setContentType(FileNames.probeContentType(target));
         }
         long now = System.currentTimeMillis();
@@ -257,10 +260,10 @@ public class LocalFileService implements FileService {
         if (!Files.isRegularFile(path)) {
             throw new IOException("文件不存在，无法登记: " + path);
         }
-        if (meta.getFileId() == null || meta.getFileId().isBlank()) {
+        if (meta.getFileId() == null || meta.getFileId().trim().isEmpty()) {
             meta.setFileId(newFileId());
         }
-        String digest = meta.getDigest() == null || meta.getDigest().isBlank()
+        String digest = meta.getDigest() == null || meta.getDigest().trim().isEmpty()
                 ? Digests.hexOf(path, digestAlgorithm)
                 : meta.getDigest().trim().toLowerCase();
         meta.setDigest(digest);
@@ -268,7 +271,7 @@ public class LocalFileService implements FileService {
         if (meta.getSize() <= 0) {
             meta.setSize(Files.size(path));
         }
-        if (meta.getContentType() == null || meta.getContentType().isBlank()) {
+        if (meta.getContentType() == null || meta.getContentType().trim().isEmpty()) {
             meta.setContentType(FileNames.probeContentType(path));
         }
         long now = System.currentTimeMillis();
@@ -287,7 +290,7 @@ public class LocalFileService implements FileService {
 
     @Override
     public Optional<FileMeta> findByDigest(String digest) {
-        if (digest == null || digest.isBlank()) {
+        if (digest == null || digest.trim().isEmpty()) {
             return Optional.empty();
         }
         FileMeta meta = registry.get(digest.trim().toLowerCase());
@@ -305,7 +308,7 @@ public class LocalFileService implements FileService {
 
     @Override
     public Optional<FileMeta> get(String fileId) {
-        if (fileId == null || fileId.isBlank()) {
+        if (fileId == null || fileId.trim().isEmpty()) {
             return Optional.empty();
         }
         for (FileMeta meta : registry.values()) {
@@ -326,7 +329,7 @@ public class LocalFileService implements FileService {
     @Override
     public boolean delete(String fileId) {
         Optional<FileMeta> found = get(fileId);
-        if (found.isEmpty()) {
+        if (!found.isPresent()) {
             return false;
         }
         FileMeta meta = found.get();
@@ -367,13 +370,13 @@ public class LocalFileService implements FileService {
         if (!Files.isDirectory(partsDir)) {
             return;
         }
-        try (var dirs = Files.list(partsDir)) {
-            for (Path dir : dirs.toList()) {
+        try (Stream<Path> dirs = Files.list(partsDir)) {
+            for (Path dir : dirs.collect(Collectors.toList())) {
                 if (!Files.isDirectory(dir)) {
                     continue;
                 }
-                try (var files = Files.list(dir)) {
-                    for (Path file : files.toList()) {
+                try (Stream<Path> files = Files.list(dir)) {
+                    for (Path file : files.collect(Collectors.toList())) {
                         if (Files.isRegularFile(file) && file.getFileName().toString().endsWith(TMP_SUFFIX)) {
                             Files.deleteIfExists(file);
                         }
@@ -408,8 +411,8 @@ public class LocalFileService implements FileService {
         if (dir == null || !Files.exists(dir)) {
             return;
         }
-        try (var walk = Files.walk(dir)) {
-            for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
+        try (Stream<Path> walk = Files.walk(dir)) {
+            for (Path p : walk.sorted(Comparator.reverseOrder()).collect(Collectors.toList())) {
                 try {
                     Files.deleteIfExists(p);
                 } catch (IOException e) {
@@ -490,7 +493,7 @@ public class LocalFileService implements FileService {
      * 任务 ID / 会话 ID 消毒，杜绝拿拼接路径当参数越权读写仓库目录
      */
     private String safeSegment(String raw) {
-        if (raw == null || raw.isBlank()) {
+        if (raw == null || raw.trim().isEmpty()) {
             throw new IllegalArgumentException("id 不能为空");
         }
         String cleaned = raw.replaceAll("[^A-Za-z0-9_-]", "");

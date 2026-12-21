@@ -19,11 +19,11 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 /**
- * ShardingSphere 5.4.0 与 SnakeYAML 2.x（Spring Boot 3 / 4 默认版本）兼容补丁。
+ * ShardingSphere 5.4.0 与不同 SnakeYAML 版本的兼容补丁。
  * <p>
  * ShardingSphere 5.4.0 原始类仅在构造器中调用了 SnakeYAML 1.33 的无参 {@code super()}，
- * 在 SnakeYAML 2.x 下会触发 {@code NoSuchMethodError}；改为 {@code super(new DumperOptions())}
- * 即可让 ShardingSphere 5.4.0 原生运行在 Spring Boot 3.x / 4.x 上而无需降级宿主 SnakeYAML。
+ * 在部分 SnakeYAML 版本下会触发 {@code NoSuchMethodError}；改为 {@code super(new DumperOptions())}
+ * 可显式传递 DumperOptions，保持与 ShardingSphere 5.4.0 的兼容。
  */
 public final class ShardingSphereYamlRepresenter extends Representer {
 

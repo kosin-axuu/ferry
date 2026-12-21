@@ -1,5 +1,5 @@
 //
-// axuu-sharding-example：axuu-sharding 示例宿主应用（原 SpringBoot-Complex 演示模块迁入并升级至 Spring Boot 4 + ShardingSphere 5.4.0）。
+// axuu-sharding-example：axuu-sharding 示例宿主应用（原 SpringBoot-Complex 演示模块迁入并适配 Spring Boot 2.7 / JDK 8 + ShardingSphere 5.4.0）。
 // 演示内容：
 //   1) 引入 project(':axuu-sharding')，通过配置 + @EnableShardingMyBatis 零侵入接入 2 库 × 10 表（contract_ocr_00..09）；
 //   2) 保留原合同 OCR 案例的三大自定义分片算法（复合键、单键哈希、年月交错分组范围分片）并升级至 ShardingSphere 5.4.0 API；
@@ -17,7 +17,7 @@ java {
 }
 
 configurations.configureEach {
-    // ShardingSphere 5.4.0 需要 com.sun.xml.bind 2.3.0，防止 Boot 4 BOM 升级为 4.x
+    // ShardingSphere 5.4.0 需要 com.sun.xml.bind 2.3.0，防止外部 BOM 升级为 4.x
     resolutionStrategy.eachDependency { details ->
         if (details.requested.group == 'com.sun.xml.bind'
                 && (details.requested.name == 'jaxb-impl' || details.requested.name == 'jaxb-core')) {

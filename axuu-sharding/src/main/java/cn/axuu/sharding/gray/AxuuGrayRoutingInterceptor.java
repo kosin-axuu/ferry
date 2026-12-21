@@ -67,8 +67,8 @@ public class AxuuGrayRoutingInterceptor implements Interceptor {
         Object[] args = invocation.getArgs();
         MappedStatement ms = (MappedStatement) args[0];
         Object parameter = args[1];
-        BoundSql boundSql = args.length >= 6 && args[5] instanceof BoundSql bs
-                ? bs
+        BoundSql boundSql = args.length >= 6 && args[5] instanceof BoundSql
+                ? (BoundSql) args[5]
                 : ms.getBoundSql(parameter);
 
         String logicTable = resolveLogicTable(ms, boundSql);
@@ -140,12 +140,12 @@ public class AxuuGrayRoutingInterceptor implements Interceptor {
         if (parameter instanceof CharSequence || parameter instanceof Number) {
             return String.valueOf(parameter);
         }
-        if (shardingColumn == null || shardingColumn.isBlank()) {
+        if (shardingColumn == null || shardingColumn.trim().isEmpty()) {
             return null;
         }
         String camel = toCamelCase(shardingColumn);
-        if (parameter instanceof Map<?, ?> map) {
-            Object val = lookupMap(map, shardingColumn, camel);
+        if (parameter instanceof Map<?, ?>) {
+            Object val = lookupMap((Map<?, ?>) parameter, shardingColumn, camel);
             return val == null ? null : String.valueOf(val);
         }
         try {
@@ -172,7 +172,11 @@ public class AxuuGrayRoutingInterceptor implements Interceptor {
         }
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             Object k = entry.getKey();
-            if (k instanceof String ks && (ks.equalsIgnoreCase(camel) || ks.equalsIgnoreCase(snake))) {
+            if (k instanceof String) {
+                String ks = (String) k;
+                if (!ks.equalsIgnoreCase(camel) && !ks.equalsIgnoreCase(snake)) {
+                    continue;
+                }
                 return entry.getValue();
             }
         }

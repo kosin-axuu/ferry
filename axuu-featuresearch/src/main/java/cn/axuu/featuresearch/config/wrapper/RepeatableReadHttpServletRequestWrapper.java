@@ -1,9 +1,9 @@
 package cn.axuu.featuresearch.config.wrapper;
 
-import jakarta.servlet.ReadListener;
-import jakarta.servlet.ServletInputStream;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletRequestWrapper;
+import javax.servlet.ReadListener;
+import javax.servlet.ServletInputStream;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletRequestWrapper;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -102,7 +102,7 @@ public class RepeatableReadHttpServletRequestWrapper extends HttpServletRequestW
 
     private Charset resolveCharset() {
         String encoding = getCharacterEncoding();
-        if (encoding == null || encoding.isBlank()) {
+        if (encoding == null || encoding.trim().isEmpty()) {
             return StandardCharsets.UTF_8;
         }
         try {

@@ -334,7 +334,7 @@ public class WebDownloadTask extends DownloadTask {
             String location = conn.getHeaderField("Location");
             URL from = conn.getURL();
             conn.disconnect();
-            if (location == null || location.isBlank()) {
+            if (location == null || location.trim().isEmpty()) {
                 throw new IOException("重定向缺少 Location");
             }
             URL next = new URL(from, location);

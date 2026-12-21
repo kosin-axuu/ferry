@@ -47,7 +47,9 @@ public class ShardingHintAspect {
                 if (slotObj == null) {
                     throw new IllegalArgumentException("@ShardingHint slot 表达式解析为空: " + shardingHint.slot());
                 }
-                int slot = (slotObj instanceof Number n) ? n.intValue() : Integer.parseInt(slotObj.toString().trim());
+                int slot = slotObj instanceof Number
+                        ? ((Number) slotObj).intValue()
+                        : Integer.parseInt(slotObj.toString().trim());
                 ShardTarget target = router.shardBySlot(table, slot);
                 if (shardingHint.databaseOnly()) {
                     hintManager.setDataSourceName(target.dbName());
@@ -105,8 +107,8 @@ public class ShardingHintAspect {
         if (value == null) {
             return null;
         }
-        if (value instanceof Comparable<?> c) {
-            return c;
+        if (value instanceof Comparable<?>) {
+            return (Comparable<?>) value;
         }
         return String.valueOf(value);
     }

@@ -39,7 +39,7 @@ flowchart TD
 ### 2. 优点
 
 - **极低业务侵入**：业务 DTO 无需感知 `featureSearch` 字段，Mapper 查询方法仅需加一个 `@RequireComplex` 注解，普通搜索框（含 XML `<foreach>`）与高级搜索天然叠加。
-- **开箱即用且可按需裁剪**：Spring Boot 3.x / 4.x 自动装配零配置启动；不需要三表元数据管理时可关闭 `metadata-enabled` 仅使用动态搜索。
+- **开箱即用且可按需裁剪**：Spring Boot 2.7 / JDK 8 自动装配零配置启动；不需要三表元数据管理时可关闭 `metadata-enabled` 仅使用动态搜索。
 - **安全性高**：全程参数化绑定，杜绝值注入；开启 `strict-field-whitelist` + `strict-field-operators` 后，前端无法越权探测未配置字段或滥用高危操作符（如对枚举列发 `LIKE`）。
 - **深度兼容 PageHelper 与 MyBatis 缓存**：自动置于 `PageInterceptor` 最外层并保护同线程分页上下文，保证 `COUNT` 总数与分页列表一致；改写后重算 `CacheKey`，杜绝缓存串数据。
 - **已内置关键性能防护**：元数据本地 TTL 缓存（变更自动失效）、非搜索 JSON 快速子串短路、可选 Header 门控零拷贝、单 `IN` 元素上限保护。

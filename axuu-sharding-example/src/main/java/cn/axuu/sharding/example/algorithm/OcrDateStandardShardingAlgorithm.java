@@ -57,13 +57,31 @@ public class OcrDateStandardShardingAlgorithm implements StandardShardingAlgorit
     }
 
     private String calculateTableName(LocalDate date, Collection<String> availableTargetNames) {
-        int suffix = switch (date.getMonthValue()) {
-            case 1, 2, 5 -> 1;
-            case 3, 4, 6 -> 2;
-            case 7, 8, 11 -> 3;
-            case 9, 10, 12 -> 4;
-            default -> throw new IllegalArgumentException("未知月份: " + date.getMonthValue());
-        };
+        int suffix;
+        switch (date.getMonthValue()) {
+            case 1:
+            case 2:
+            case 5:
+                suffix = 1;
+                break;
+            case 3:
+            case 4:
+            case 6:
+                suffix = 2;
+                break;
+            case 7:
+            case 8:
+            case 11:
+                suffix = 3;
+                break;
+            case 9:
+            case 10:
+            case 12:
+                suffix = 4;
+                break;
+            default:
+                throw new IllegalArgumentException("未知月份: " + date.getMonthValue());
+        }
         String tableName = String.format("contract_ocr_%d_%d", date.getYear(), suffix);
         if (!availableTargetNames.contains(tableName)) {
             throw new IllegalArgumentException("目标表不存在: " + tableName);

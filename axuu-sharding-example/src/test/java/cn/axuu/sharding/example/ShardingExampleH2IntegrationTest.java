@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * axuu-sharding-example 端到端离线集成测试（Spring Boot 4 + axuu-sharding + H2 2 库 × 10 表）。
+ * axuu-sharding-example 端到端离线集成测试（Java 8 + Spring Boot 2.7 + axuu-sharding + H2 2 库 × 10 表）。
  */
 @SpringBootTest(classes = AxuuShardingExampleApplication.class)
 @TestPropertySource(properties = {
@@ -58,7 +59,7 @@ class ShardingExampleH2IntegrationTest {
             hitDbs.add(target.dbName());
         }
 
-        assertEquals(Set.of("ds_0", "ds_1"), hitDbs);
+        assertEquals(new HashSet<>(Arrays.asList("ds_0", "ds_1")), hitDbs);
         Map<String, Long> stats = service.shardCounts();
         assertEquals(20, stats.size());
         assertEquals(30L, stats.values().stream().mapToLong(Long::longValue).sum());

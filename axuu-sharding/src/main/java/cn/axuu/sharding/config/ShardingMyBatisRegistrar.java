@@ -29,8 +29,10 @@ public class ShardingMyBatisRegistrar implements ImportBeanDefinitionRegistrar {
             return;
         }
         List<String> basePackages = new ArrayList<>();
-        basePackages.addAll(Arrays.stream(attrs.getStringArray("value")).filter(StringUtils::hasText).toList());
-        basePackages.addAll(Arrays.stream(attrs.getStringArray("basePackages")).filter(StringUtils::hasText).toList());
+        basePackages.addAll(Arrays.stream(attrs.getStringArray("value"))
+                .filter(StringUtils::hasText).collect(Collectors.toList()));
+        basePackages.addAll(Arrays.stream(attrs.getStringArray("basePackages"))
+                .filter(StringUtils::hasText).collect(Collectors.toList()));
         for (Class<?> clazz : attrs.getClassArray("basePackageClasses")) {
             basePackages.add(ClassUtils.getPackageName(clazz));
         }

@@ -2,6 +2,7 @@ package cn.axuu.featuresearch.model;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 高级搜索 WHERE 子句与参数化绑定列表的编译结果。
@@ -23,7 +24,7 @@ public final class SqlBuildResult {
     }
 
     public boolean isEmpty() {
-        return whereClause.isBlank();
+        return whereClause.trim().isEmpty();
     }
 
     public String getWhereClause() {
@@ -37,6 +38,44 @@ public final class SqlBuildResult {
     /**
      * 单个预编译占位符参数。
      */
-    public record BoundParam(String name, Object value) {
+    public static final class BoundParam {
+
+        private final String name;
+        private final Object value;
+
+        public BoundParam(String name, Object value) {
+            this.name = name;
+            this.value = value;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public Object value() {
+            return value;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof BoundParam)) {
+                return false;
+            }
+            BoundParam that = (BoundParam) o;
+            return Objects.equals(name, that.name) && Objects.equals(value, that.value);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(name, value);
+        }
+
+        @Override
+        public String toString() {
+            return "BoundParam{name='" + name + "', value=" + value + '}';
+        }
     }
 }

@@ -39,7 +39,7 @@ public class Murmur3SlotTableShardingAlgorithm implements StandardShardingAlgori
     public String doSharding(Collection<String> availableTargetNames, PreciseShardingValue<Comparable<?>> shardingValue) {
         SlotShardingCalculator.SlotPosition pos =
                 SlotShardingCalculator.calculate(shardingValue.getValue(), dbCount, tablesPerDb, salt);
-        String prefix = (tablePrefix != null && !tablePrefix.isBlank())
+        String prefix = (tablePrefix != null && !tablePrefix.trim().isEmpty())
                 ? tablePrefix
                 : shardingValue.getLogicTableName() + "_";
         String expected = SlotShardingCalculator.formatTableName(prefix, pos.tableIndex(), tableIndexWidth);

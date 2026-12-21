@@ -236,8 +236,8 @@ public class FeatureSearchSqlBuilder {
         // 4. 模糊匹配 LIKE / NOT LIKE / LEFT LIKE / RIGHT LIKE
         if ("LIKE".equals(op) || "NOT LIKE".equals(op) || "LEFT LIKE".equals(op) || "RIGHT LIKE".equals(op)) {
             String sqlOp = "NOT LIKE".equals(op) ? "NOT LIKE" : "LIKE";
-            if (node.getInputValue1() instanceof Collection<?> rawList) {
-                List<String> items = extractStringList(rawList);
+            if (node.getInputValue1() instanceof Collection<?>) {
+                List<String> items = extractStringList((Collection<?>) node.getInputValue1());
                 if (items.isEmpty()) {
                     return "";
                 }
@@ -393,26 +393,42 @@ public class FeatureSearchSqlBuilder {
         String type = metadata.getDataType().trim().toUpperCase(Locale.ROOT);
         String text = effective.toString().trim();
         try {
-            return switch (type) {
-                case "NUMBER", "DECIMAL", "NUMERIC" ->
-                        (effective instanceof BigDecimal bd) ? bd : new BigDecimal(text);
-                case "INT", "INTEGER" ->
-                        (effective instanceof Integer i) ? i : Integer.valueOf(new BigDecimal(text).intValueExact());
-                case "LONG", "BIGINT" ->
-                        (effective instanceof Long l) ? l : Long.valueOf(new BigDecimal(text).longValueExact());
-                case "DATETIME", "TIMESTAMP" -> parseDateTime(effective, text, endOfDayIfDateOnly);
-                case "DATE" -> (effective instanceof LocalDate ld) ? ld : LocalDate.parse(text.substring(0, Math.min(text.length(), 10)));
-                case "BOOLEAN", "BOOL" -> (effective instanceof Boolean b) ? b : Boolean.valueOf(text);
-                default -> effective;
-            };
+            switch (type) {
+                case "NUMBER":
+                case "DECIMAL":
+                case "NUMERIC":
+                    return effective instanceof BigDecimal ? (BigDecimal) effective : new BigDecimal(text);
+                case "INT":
+                case "INTEGER":
+                    return effective instanceof Integer
+                            ? effective
+                            : Integer.valueOf(new BigDecimal(text).intValueExact());
+                case "LONG":
+                case "BIGINT":
+                    return effective instanceof Long
+                            ? effective
+                            : Long.valueOf(new BigDecimal(text).longValueExact());
+                case "DATETIME":
+                case "TIMESTAMP":
+                    return parseDateTime(effective, text, endOfDayIfDateOnly);
+                case "DATE":
+                    return effective instanceof LocalDate
+                            ? (LocalDate) effective
+                            : LocalDate.parse(text.substring(0, Math.min(text.length(), 10)));
+                case "BOOLEAN":
+                case "BOOL":
+                    return effective instanceof Boolean ? effective : Boolean.valueOf(text);
+                default:
+                    return effective;
+            }
         } catch (Exception e) {
             throw new InvalidFeatureSearchException("字段参数值 [" + text + "] 无法转换为目标类型 " + type, e);
         }
     }
 
     private LocalDateTime parseDateTime(Object raw, String text, boolean endOfDayIfDateOnly) {
-        if (raw instanceof LocalDateTime ldt) {
-            return ldt;
+        if (raw instanceof LocalDateTime) {
+            return (LocalDateTime) raw;
         }
         if (text.length() == 10) {
             LocalDate date = LocalDate.parse(text);
@@ -429,8 +445,9 @@ public class FeatureSearchSqlBuilder {
         if (raw == null) {
             return null;
         }
-        if (raw instanceof String s) {
-            return s.isBlank() ? null : s.trim();
+        if (raw instanceof String) {
+            String text = ((String) raw).trim();
+            return text.isEmpty() ? null : text;
         }
         if (raw instanceof Number || raw instanceof Boolean) {
             return raw;
@@ -452,8 +469,8 @@ public class FeatureSearchSqlBuilder {
             return Collections.emptyList();
         }
         List<Object> result = new ArrayList<>();
-        if (raw instanceof Collection<?> col) {
-            for (Object item : col) {
+        if (raw instanceof Collection<?>) {
+            for (Object item : (Collection<?>) raw) {
                 Object normalized = normalizeScalar(item);
                 if (normalized != null) {
                     result.add(normalized);
@@ -461,8 +478,8 @@ public class FeatureSearchSqlBuilder {
             }
             return result;
         }
-        if (raw instanceof String s) {
-            for (String part : s.split(",")) {
+        if (raw instanceof String) {
+            for (String part : ((String) raw).split(",")) {
                 String trimmed = part.trim();
                 if (!trimmed.isEmpty()) {
                     result.add(trimmed);
@@ -488,7 +505,23 @@ public class FeatureSearchSqlBuilder {
         return result;
     }
 
-    private record ResolvedField(String dbColumn, FieldMetadata metadata) {
+    private static final class ResolvedField {
+
+        private final String dbColumn;
+        private final FieldMetadata metadata;
+
+        private ResolvedField(String dbColumn, FieldMetadata metadata) {
+            this.dbColumn = dbColumn;
+            this.metadata = metadata;
+        }
+
+        String dbColumn() {
+            return dbColumn;
+        }
+
+        FieldMetadata metadata() {
+            return metadata;
+        }
     }
 
     private static final class BuildContext {

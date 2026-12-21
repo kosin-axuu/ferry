@@ -1,6 +1,7 @@
 package cn.axuu.sharding.algorithm;
 
 import java.util.Properties;
+import java.util.Objects;
 
 /**
  * 二维槽位防倾斜分片计算器。
@@ -24,7 +25,55 @@ public final class SlotShardingCalculator {
     private SlotShardingCalculator() {
     }
 
-    public record SlotPosition(int slot, int dbIndex, int tableIndex) {
+    public static final class SlotPosition {
+
+        private final int slot;
+        private final int dbIndex;
+        private final int tableIndex;
+
+        public SlotPosition(int slot, int dbIndex, int tableIndex) {
+            this.slot = slot;
+            this.dbIndex = dbIndex;
+            this.tableIndex = tableIndex;
+        }
+
+        public int slot() {
+            return slot;
+        }
+
+        public int dbIndex() {
+            return dbIndex;
+        }
+
+        public int tableIndex() {
+            return tableIndex;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof SlotPosition)) {
+                return false;
+            }
+            SlotPosition that = (SlotPosition) o;
+            return slot == that.slot && dbIndex == that.dbIndex && tableIndex == that.tableIndex;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(slot, dbIndex, tableIndex);
+        }
+
+        @Override
+        public String toString() {
+            return "SlotPosition{" +
+                    "slot=" + slot +
+                    ", dbIndex=" + dbIndex +
+                    ", tableIndex=" + tableIndex +
+                    '}';
+        }
     }
 
     public static SlotPosition calculate(Object shardingKey, int dbCount, int tablesPerDb, String salt) {
@@ -52,7 +101,7 @@ public final class SlotShardingCalculator {
     }
 
     public static String formatDbName(String dbPrefix, int dbIndex) {
-        String prefix = (dbPrefix == null || dbPrefix.isBlank()) ? "ds_" : dbPrefix;
+        String prefix = (dbPrefix == null || dbPrefix.trim().isEmpty()) ? "ds_" : dbPrefix;
         return prefix + dbIndex;
     }
 
@@ -64,7 +113,7 @@ public final class SlotShardingCalculator {
     }
 
     public static String formatTableName(String tablePrefix, int tableIndex, int indexWidth) {
-        if (tablePrefix == null || tablePrefix.isBlank()) {
+        if (tablePrefix == null || tablePrefix.trim().isEmpty()) {
             throw new IllegalArgumentException("tablePrefix 不能为空");
         }
         return tablePrefix + formatTableSuffix(tableIndex, indexWidth);
@@ -75,7 +124,7 @@ public final class SlotShardingCalculator {
             return defaultValue;
         }
         String value = props.getProperty(key);
-        if (value == null || value.isBlank()) {
+        if (value == null || value.trim().isEmpty()) {
             return defaultValue;
         }
         return Integer.parseInt(value.trim());
@@ -86,6 +135,6 @@ public final class SlotShardingCalculator {
             return defaultValue;
         }
         String value = props.getProperty(key);
-        return (value == null || value.isBlank()) ? defaultValue : value.trim();
+        return (value == null || value.trim().isEmpty()) ? defaultValue : value.trim();
     }
 }

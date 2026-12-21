@@ -75,8 +75,8 @@ public final class FieldMetadata {
         if (raw == null || labelToValue.isEmpty()) {
             return raw;
         }
-        if (raw instanceof String s) {
-            String mapped = labelToValue.get(s.trim());
+        if (raw instanceof String) {
+            String mapped = labelToValue.get(((String) raw).trim());
             return mapped != null ? mapped : raw;
         }
         return raw;
